@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+import argparse, hashlib, json, os, re, subprocess, tempfile, zipfile
+from pathlib import Path
+from datetime import datetime, timezone
+
+SECTIONS = ['PROJECT_PROFILE','ENVIRONMENT','BUSINESS_REQUIREMENTS','TECHNICAL_ARCHITECTURE','DECISION_HISTORY','IMPLEMENTATION_STATUS','QA_UAT_CHECKPOINTS','KNOWN_ISSUES_LESSONS','PENDING_TASKS','DEVELOPMENT_RULES']
+SECRET = re.compile(r'(?i)(-----BEGIN [^-]*PRIVATE KEY-----|gh[pousr]_[a-z0-9]{20,}|(?:password|api[_-]?key|token|secret)\s*[:=]\s*[\"\'][^\"\'\n]{8,}[\"\'])')
+
+def git(repo,*args):
+    return subprocess.check_output(['git','-C',str(repo),*args])
+def sha(b): return hashlib.sha256(b).hexdigest()
+def write(p,s): p.write_text(s,encoding='utf-8')
+def main():
+    os.umask(0o077)
+    p=argparse.ArgumentParser(); p.add_argument('command',choices=['init','handoff','validate','diff','delta','apply','checkpoint']); p.add_argument('path',type=Path); p.add_argument('--repo',type=Path); p.add_argument('--ref',default='HEAD'); p.add_argument('--output',type=Path); p.add_argument('--previous',type=Path); p.add_argument('--evidence',type=Path); p.add_argument('--phase'); p.add_argument("--groups",type=Path); p.add_argument("--scope",choices=["core","custom","full"],default="full"); a=p.parse_args()
+    root=a.path.resolve()
+    if a.command=='init':
+        root.mkdir(parents=True,exist_ok=False)
+        for name in SECTIONS: write(root/(name+'.txt'),'PENDING: supply verified project context\n')
+        print('CONTEXT_INIT=PASS'); return
+    if a.command=='checkpoint':
+        if not a.repo or not a.evidence or not a.phase: p.error('checkpoint requires --repo --evidence --phase')
+        if not root.is_dir(): p.error('initialize context first')
+        evidence=a.evidence.read_bytes()
+        if not evidence or SECRET.search(evidence.decode('utf-8',errors='replace')): p.error('empty or sensitive evidence')
+        commit=git(a.repo,'rev-parse','HEAD').decode().strip()
+        with (root/'QA_UAT_CHECKPOINTS.txt').open('a',encoding='utf-8') as f:
+            f.write('\n'+json.dumps(dict(phase=a.phase,commit=commit,evidence_sha256=sha(evidence),status='USER_RECORDED',created=datetime.now(timezone.utc).isoformat()))+'\n')
+        print('CHECKPOINT_RECORDED=PASS'); return
+    if a.command=='apply':
+        if not a.previous or not a.output: p.error('apply requires --previous and --output')
+        def verify(z):
+            m=json.loads(z.read('SHA256.json'))
+            if len(z.namelist())!=len(set(z.namelist())) or set(m)!=set(z.namelist())-{'SHA256.json'}: raise ValueError('manifest mismatch')
+            for n,h in m.items():
+                if sha(z.read(n))!=h: raise ValueError('checksum mismatch: '+n)
+            return m
+        with zipfile.ZipFile(a.previous) as old, zipfile.ZipFile(root) as delta:
+            before=verify(old); dm=verify(delta); d=json.loads(delta.read('DELTA.json'))
+            if sha(a.previous.read_bytes())!=d['base']: raise ValueError('wrong base archive')
+            after=d['target_manifest']; changed=set(d['changed']); removed=set(d['removed'])
+            if changed!={n for n in after if before.get(n)!=after[n]} or removed!=set(before)-set(after): raise ValueError('invalid delta changes')
+            if set(dm)!={'DELTA.json'}|{'payload/'+n for n in changed}: raise ValueError('invalid payload')
+            if sha(json.dumps(after,sort_keys=True).encode())!=d['target']: raise ValueError('invalid target manifest')
+            out=a.output.resolve()
+            with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+                target=Path(tmp)/'restored.zip'
+                with zipfile.ZipFile(target,'x',zipfile.ZIP_DEFLATED) as z:
+                    for n,h in sorted(after.items()):
+                        data=delta.read('payload/'+n) if n in changed else old.read(n)
+                        if sha(data)!=h: raise ValueError('target checksum mismatch: '+n)
+                        z.writestr(n,data)
+                    z.writestr('SHA256.json',json.dumps(after,sort_keys=True))
+                with zipfile.ZipFile(target) as z: verify(z)
+                os.link(target,out)
+        print('DELTA_APPLY=PASS'); return
+    if a.command=='delta':
+        if not a.previous or not a.output: p.error('delta requires --previous and --output')
+        with zipfile.ZipFile(a.previous) as old, zipfile.ZipFile(root) as new:
+            def verified(z):
+                m=json.loads(z.read('SHA256.json'))
+                if len(z.namelist())!=len(set(z.namelist())) or set(m)!=set(z.namelist())-{'SHA256.json'}: raise ValueError('manifest mismatch')
+                for n,h in m.items():
+                    if sha(z.read(n))!=h: raise ValueError('checksum mismatch: '+n)
+                return m
+            before,after=verified(old),verified(new)
+            changed=sorted(n for n in after if before.get(n)!=after[n])
+            removed=sorted(set(before)-set(after))
+            out=a.output.resolve()
+            with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+                target=Path(tmp)/'delta.zip'
+                with zipfile.ZipFile(target,'x',zipfile.ZIP_DEFLATED) as z:
+                    manifest={}
+                    for n in changed:
+                        data=new.read(n); z.writestr('payload/'+n,data); manifest['payload/'+n]=sha(data)
+                    data=json.dumps(dict(base=sha(a.previous.read_bytes()),target=sha(json.dumps(after,sort_keys=True).encode()),removed=removed,changed=changed,target_manifest=after),sort_keys=True).encode()
+                    z.writestr('DELTA.json',data); manifest['DELTA.json']=sha(data)
+                    z.writestr('SHA256.json',json.dumps(manifest,sort_keys=True))
+                os.link(target,out)
+        print('DELTA_PACKAGE=CREATED'); return
+    if a.command=='diff':
+        if not a.previous: p.error('diff requires --previous')
+        def load(path):
+            with zipfile.ZipFile(path) as z:
+                return {row[0]:row[1] for row in json.loads(z.read('SOURCE_INDEX.json'))}
+        old,new=load(a.previous),load(root)
+        print(json.dumps(dict(added=sorted(new.keys()-old.keys()),removed=sorted(old.keys()-new.keys()),changed=sorted(k for k in old.keys() & new.keys() if old[k]!=new[k])),indent=2)); return
+    if a.command=='validate':
+        with zipfile.ZipFile(root) as z:
+            names=z.namelist();
+            if len(names)!=len(set(names)) or z.testzip() is not None: raise ValueError('invalid ZIP')
+            manifest=json.loads(z.read('SHA256.json'))
+            if set(manifest)!=set(names)-{'SHA256.json'}: raise ValueError('manifest mismatch')
+            for name,digest in manifest.items():
+                if sha(z.read(name))!=digest: raise ValueError('checksum mismatch: '+name)
+        print('PACKAGE_INTEGRITY=PASS'); return
+    if not a.repo or not a.output: p.error('handoff requires --repo and --output')
+    repo=a.repo.resolve(); output=a.output.resolve()
+    if output.is_relative_to(repo) or root.is_relative_to(repo): p.error('output must be outside repository')
+    commit=git(repo,'rev-parse','--verify',a.ref+'^{commit}').decode().strip()
+    tree=git(repo,'rev-parse',commit+'^{tree}').decode().strip()
+    manifest={}; index=[]; skipped=[]; pending=[]
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        target=Path(tmp)/'handoff.zip'
+        with zipfile.ZipFile(target,'x',zipfile.ZIP_DEFLATED) as z:
+            def add(name,data):
+                if isinstance(data,str): data=data.encode()
+                z.writestr(name,data); manifest[name]=sha(data)
+            for section in SECTIONS:
+                f=root/(section+'.txt'); data=f.read_text() if f.is_file() else 'PENDING: missing context\n'
+                if not data.strip() or data.startswith('PENDING:'): pending.append(section)
+                if SECRET.search(data): raise ValueError('suspected secret in '+section)
+                add('context/'+section+'.txt',data)
+            rules=json.loads(a.groups.read_text()) if a.groups else {}
+            if not isinstance(rules,dict) or any(g not in ('custom','third_party','platform') or not isinstance(v,list) or any(not isinstance(x,str) or not x or x.startswith('/') or '..' in x.split('/') for x in v) for g,v in rules.items()): raise ValueError('invalid groups')
+            def classify(name):
+                matches=[(len(x.rstrip('/')),g) for g,paths in rules.items() for x in paths if name==x.rstrip('/') or name.startswith(x.rstrip('/')+'/')]
+                if not matches: return 'unclassified'
+                matches.sort(reverse=True)
+                if len(matches)>1 and matches[0][0]==matches[1][0] and matches[0][1]!=matches[1][1]: raise ValueError('ambiguous group: '+name)
+                return matches[0][1]
+            parts={}; buffers={}
+            def flush(group):
+                buf=buffers.get(group)
+                if buf:
+                    add(f'source/{group}/part_{parts[group]:04}.txt',bytes(buf)); parts[group]+=1; buf.clear()
+            with subprocess.Popen(['git','-C',str(repo),'cat-file','--batch'],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
+                try:
+                    for record in git(repo,'ls-tree','-rz',commit).split(b'\0'):
+                        if not record: continue
+                        meta,path=record.split(b'\t',1); mode,kind,oid=meta.decode().split(); name=os.fsdecode(path)
+                        group=classify(name)
+                        if a.scope=='core' or (a.scope=='custom' and group!='custom'): skipped.append([name,'outside scope']); continue
+                        if kind!='blob' or mode=='120000' or re.search(r'(?i)(^|/)(\.env[^/]*|secrets?|filestore|backups?)(/|$)|\.(pem|key|p12|dump|zip|gz)$',name): skipped.append([name,'excluded path/type']); continue
+                        proc.stdin.write(oid.encode()+b'\n'); proc.stdin.flush()
+                        header=proc.stdout.readline().split()
+                        if len(header)!=3 or header[0]!=oid.encode() or header[1]!=b'blob': raise ValueError('invalid git batch response')
+                        size=int(header[2]); data=proc.stdout.read(size)
+                        if len(data)!=size or proc.stdout.read(1)!=b'\n': raise ValueError('truncated git blob')
+                        try: text=data.decode('utf-8')
+                        except UnicodeError: skipped.append([name,'non UTF-8']); continue
+                        if '\0' in text or SECRET.search(text): skipped.append([name,'binary or suspected secret']); continue
+                        entry=(f'\n===== FILE {json.dumps(name)} SHA256={sha(data)} =====\n').encode()+data+b'\n'
+                        buf=buffers.setdefault(group,bytearray()); parts.setdefault(group,1)
+                        if buf and len(buf)+len(entry)>2*1024*1024: flush(group)
+                        index.append([name,sha(data),f'source/{group}/part_{parts[group]:04}.txt']); buf.extend(entry)
+                finally:
+                    proc.stdin.close()
+                    if __import__('sys').exc_info()[0] is not None: proc.kill()
+                if proc.wait()!=0: raise ValueError('git batch failed')
+            for group in buffers: flush(group)
+            add('SOURCE_INDEX.json',json.dumps(index,ensure_ascii=True)); add('SKIPPED.json',json.dumps(skipped,ensure_ascii=True))
+            add('BASELINE.json',json.dumps(dict(commit=commit,tree=tree,created=datetime.now(timezone.utc).isoformat(),pending=pending,scope=a.scope,groups=rules,exported=len(index),skipped=len(skipped))))
+            add('BOOTSTRAP.txt','Read BASELINE and context first. Retrieve source by SOURCE_INDEX. Do not treat missing context or prior PASS as verified without evidence. Review skipped files and secrets before sharing.\n')
+            z.writestr('SHA256.json',json.dumps(manifest,sort_keys=True))
+        os.link(target,output)
+    print('HANDOFF_PACKAGE=CREATED'); print('CONTEXT_PENDING='+','.join(pending)); print('SHA256='+sha(output.read_bytes()))
+if __name__=='__main__': main()

@@ -88,3 +88,7 @@ Push explicitly with:
 
 Tests use temporary Git repositories and must not modify
 real Odoo runtimes.
+
+## Project context
+
+See [Context Standard](docs/CONTEXT_STANDARD.md) for the optional max-context CLI.
