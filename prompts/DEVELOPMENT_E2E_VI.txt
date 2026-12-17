@@ -1,0 +1,20 @@
+Áp dụng MASTER_PROMPT_VI.txt và workflow của project.
+
+Một feature hoặc phase.
+Một artifact có SHA256.
+Một terminal.
+Một kết quả nghiệm thu E2E.
+
+Kế thừa baseline và checkpoint PASS.
+Hoàn thiện backend, frontend, security, test và version.
+
+Thực hiện Safety, Source Preparation, Automated QA,
+Git/PR, DEV Deploy, DEV UAT, Release Control,
+PROD Acceptance và Cleanup/Context Checkpoint.
+
+Dừng khi FAIL.
+Không deploy PROD khi chưa được phê duyệt.
+Không xóa dữ liệu nghiệp vụ.
+Không restart dịch vụ nếu không cần thiết.
+
+Cập nhật context theo kết quả thực tế.

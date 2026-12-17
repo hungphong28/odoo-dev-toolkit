@@ -6,6 +6,85 @@ ROOT="${MAX_PROJECT_CONTEXT_ROOT:-/opt/max-project-context}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINE="$HERE/max-context"
 
+LIB="$HERE/../lib"
+
+if test ! -f "$LIB/context_cli.py"; then
+    LIB="$HERE/../lib/max-odoo-toolkit"
+fi
+
+LIFECYCLE="$LIB/context_cli.py"
+REGISTRY="$LIB/context_registry.py"
+DELTA="$LIB/context_delta.py"
+
+case "${1:-help}" in
+    discover)
+        shift
+        exec python3 "$REGISTRY" discover "$@"
+        ;;
+
+    register)
+        shift
+        exec python3 "$REGISTRY" register "$@"
+        ;;
+
+    cleanup-all)
+        test "$#" -le 2 || exit 2
+
+        MODE="${2:-}"
+
+        case "$MODE" in
+            ""|--dry-run) ;;
+            *) exit 2 ;;
+        esac
+
+        python3 - "$ROOT" <<'PYROOT'
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+
+assert root.is_absolute()
+
+for path in (root, root / "config"):
+    assert path.is_dir()
+
+    for parent in (path, *path.parents):
+        assert not parent.is_symlink()
+PYROOT
+
+        for cfg in "$ROOT"/config/*; do
+            test -d "$cfg" || continue
+            test ! -L "$cfg" || continue
+
+            project="${cfg##*/}"
+
+            [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] ||
+                continue
+
+            if test ! -d "$ROOT/exports/$project"; then
+                echo "PROJECT=$project NO_EXPORTS=YES"
+                continue
+            fi
+
+            if test -n "$MODE"; then
+                "$HERE/max-project-context" cleanup "$project" "$MODE"
+            else
+                "$HERE/max-project-context" cleanup "$project"
+            fi
+        done
+
+        echo "CLEANUP_ALL=PASS"
+        exit 0
+        ;;
+esac
+
+lifecycle() {
+    test -f "$LIFECYCLE" ||
+        die "Lifecycle engine missing"
+
+    python3 "$LIFECYCLE" "$ROOT" "$PROJECT" "$@"
+}
+
 die() {
     echo "ERROR: $*" >&2
     exit 1
@@ -21,6 +100,15 @@ max-project-context status PROJECT
 max-project-context export PROJECT core|custom|full
 max-project-context checkpoint PROJECT PHASE EVIDENCE
 max-project-context latest PROJECT core|custom|full
+max-project-context storage PROJECT
+max-project-context cleanup PROJECT [--dry-run]
+max-project-context pin PROJECT PACKAGE
+max-project-context unpin PROJECT PACKAGE
+max-project-context protect-base PROJECT PACKAGE
+max-project-context discover
+max-project-context register PROJECT --repo PATH --context PATH --groups FILE
+max-project-context delta PROJECT PREVIOUS CURRENT
+max-project-context cleanup-all [--dry-run]
 HELP
         exit 0
         ;;
@@ -64,7 +152,76 @@ scope_check() {
     esac
 }
 
+# Validate managed paths before creating locks.
+python3 - "$ROOT" "$CFG" <<'PYSAFE'
+import sys
+from pathlib import Path
+
+for value in sys.argv[1:]:
+    path = Path(value)
+
+    assert path.is_absolute()
+    assert path.is_dir()
+
+    for parent in (path, *path.parents):
+        assert not parent.is_symlink()
+PYSAFE
+
 case "$ACTION" in
+    export|checkpoint|cleanup|storage|latest)
+        command -v flock >/dev/null
+
+        LOCK="$CFG/.operations.lock"
+
+        test ! -L "$LOCK" ||
+            die "Unsafe lock path"
+
+        if test -e "$LOCK"; then
+            test -f "$LOCK" ||
+                die "Invalid lock file"
+
+            test "$(stat -c %h "$LOCK")" = 1 ||
+                die "Hardlinked lock file"
+        fi
+
+        exec 9>>"$LOCK"
+        flock -x 9
+        ;;
+esac
+
+case "$ACTION" in
+    storage)
+        lifecycle storage
+        ;;
+
+    cleanup)
+        case "${3:-}" in
+            "")
+                lifecycle cleanup all execute
+                ;;
+            --dry-run)
+                lifecycle cleanup all dry-run
+                ;;
+            *)
+                die "Invalid cleanup argument"
+                ;;
+        esac
+        ;;
+
+    delta)
+        test "$#" -eq 4 ||
+            die "Previous and current packages required"
+
+        python3 "$DELTA" "$ROOT" "$PROJECT" "$ENGINE" "$3" "$4"
+        ;;
+
+    pin|unpin|protect-base)
+        test "$#" -eq 3 ||
+            die "Package path required"
+
+        lifecycle "$ACTION" "$3"
+        ;;
+
     status)
         echo "PROJECT=$PROJECT"
         echo "REPO=$REPO"
@@ -96,6 +253,33 @@ case "$ACTION" in
 
         OUT=$(mktemp -d "$DEST/${TS}.XXXXXX")
         PACKAGE="$OUT/${PROJECT^^}_CONTEXT_${SCOPE^^}.zip"
+
+        PUBLISHED=0
+
+        export_exit() {
+            local rc=$?
+            trap - EXIT
+
+            if test "$PUBLISHED" = 0; then
+                # Remove only known staging files.
+                for file in \
+                    "$PACKAGE" \
+                    "$OUT/MANAGED.json" \
+                    "$OUT/SHA256SUMS.txt"
+                do
+                    if test -f "$file" &&
+                       test ! -L "$file"; then
+                        rm -f -- "$file"
+                    fi
+                done
+
+                rmdir -- "$OUT" 2>/dev/null || :
+            fi
+
+            exit "$rc"
+        }
+
+        trap export_exit EXIT
 
         ARGS=(
             handoff "$CTX"
@@ -148,12 +332,27 @@ PY
             sha256sum -c SHA256SUMS.txt
         )
 
+        lifecycle mark "$PACKAGE" "$SCOPE"
+
         POINTER="$CFG/latest-$SCOPE"
+
+        test ! -L "$POINTER" ||
+            die "Unsafe latest pointer"
+
         POINTER_TMP=$(mktemp "$CFG/.latest-$SCOPE.XXXXXX")
 
         printf '%s\n' "$PACKAGE" > "$POINTER_TMP"
+        # Preserve the validated package even if
+        # pointer publication or cleanup is interrupted.
+        PUBLISHED=1
+
         mv -f "$POINTER_TMP" "$POINTER"
 
+        echo "LATEST_POINTER=PASS"
+
+        lifecycle cleanup "$SCOPE" execute
+
+        echo "CONTEXT_LIFECYCLE=PASS"
         echo "PACKAGE=$PACKAGE"
         echo "BASELINE=$BASE"
         echo "PROJECT_CONTEXT_EXPORT=PASS"
