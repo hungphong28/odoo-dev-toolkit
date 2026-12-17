@@ -92,3 +92,8 @@ real Odoo runtimes.
 ## Project context
 
 See [Context Standard](docs/CONTEXT_STANDARD.md) for the optional max-context CLI.
+
+## Project context operations
+
+Use max-project-context for configured private projects.
+See docs/CONTEXT_STANDARD.md for setup and usage.

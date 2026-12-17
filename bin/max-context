@@ -111,6 +111,16 @@ def main():
                 if not data.strip() or data.startswith('PENDING:'): pending.append(section)
                 if SECRET.search(data): raise ValueError('suspected secret in '+section)
                 add('context/'+section+'.txt',data)
+            bootstrap=root/'00_BOOTSTRAP.txt'
+            if bootstrap.exists():
+                if not bootstrap.is_file() or bootstrap.is_symlink():
+                    raise ValueError('invalid project bootstrap')
+                data=bootstrap.read_text(encoding='utf-8')
+                if not data.strip():
+                    raise ValueError('empty project bootstrap')
+                if SECRET.search(data):
+                    raise ValueError('suspected secret in project bootstrap')
+                add('context/00_BOOTSTRAP.txt',data)
             rules=json.loads(a.groups.read_text()) if a.groups else {}
             if not isinstance(rules,dict) or any(g not in ('custom','third_party','platform') or not isinstance(v,list) or any(not isinstance(x,str) or not x or x.startswith('/') or '..' in x.split('/') for x in v) for g,v in rules.items()): raise ValueError('invalid groups')
             def classify(name):
