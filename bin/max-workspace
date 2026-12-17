@@ -30,7 +30,7 @@ discover() {
         echo "BLOCKED: discovery root missing: $scan_root" >&2
         return 1
     }
-    for p in "$scan_root"/*-dev/source "$scan_root"/*-dev \
+    for p in "$scan_root"/*-dev/source/* "$scan_root"/*-dev/src/* "$scan_root"/*-staging/source/* "$scan_root"/*-staging/src/* "$scan_root"/*-dev/source "$scan_root"/*-dev \
              "$scan_root"/*-staging/source "$scan_root"/*-staging; do
         [[ -d "$p" ]] || continue
         p="$(realpath -e -- "$p")"

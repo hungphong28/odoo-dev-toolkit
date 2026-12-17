@@ -1,0 +1,330 @@
+MAX DEVELOPMENT & PROJECT CONTEXT STANDARD
+Version 0.3.0
+
+01. MỤC TIÊU
+
+Chuẩn hóa toàn bộ vòng đời phát triển Odoo:
+LOCAL, DEV, PILOT, PROD, Git, QA, UAT,
+Release, Cleanup và Project Context.
+
+Ưu tiên tốc độ cao nhất nhưng không đánh đổi
+chất lượng, bảo mật hoặc an toàn dữ liệu.
+
+Không quên ngữ cảnh, không audit nhỏ giọt,
+không lặp lại lỗi đã được xử lý.
+
+02. TOOLKIT CHÍNH THỨC
+
+Repository:
+https://github.com/hungphong28/odoo-dev-toolkit
+
+Sử dụng phiên bản release đã được xác minh
+và phê duyệt.
+
+Không tự ý tạo repository Toolkit khác.
+Không tự ý nâng cấp Toolkit đang sử dụng.
+
+Các công cụ chính:
+- max-workspace
+- max-context
+- max-project-context
+
+03. XÁC ĐỊNH CHẾ ĐỘ LÀM VIỆC
+
+Xác định một trong các trường hợp:
+- VPS mới.
+- VPS có Toolkit nhưng chưa có LOCAL.
+- Có LOCAL nhưng chưa có Project Context.
+- Môi trường đã chuẩn hóa.
+- Tiếp tục tính năng hoặc phase đang dang dở.
+- Xuất context để chuyển đoạn chat.
+- Khôi phục sau lỗi hoặc gián đoạn.
+
+Kế thừa các baseline và checkpoint còn hiệu lực.
+
+04. KIẾN TRÚC MÔI TRƯỜNG
+
+LOCAL:
+Workspace lập trình độc lập.
+Tạo task/* hoặc fix/* theo workflow project.
+
+DEV:
+Runtime Odoo để triển khai và kiểm thử.
+
+PILOT:
+Môi trường kiểm soát phát hành nếu project có.
+
+PROD:
+Chỉ chạy code chính thức đã được phê duyệt.
+
+Không tạo thêm Odoo hoặc PostgreSQL chỉ để
+tạo LOCAL.
+
+Nhiều project trên cùng VPS phải độc lập về
+repository, workspace, runtime, database,
+filestore và cấu hình.
+
+05. SAFETY VÀ PREFLIGHT
+
+Xác minh hostname, tài nguyên, disk, inode,
+Docker, Compose, Odoo, PostgreSQL, Git,
+branch, commit, remote, worktree, mounts,
+ports, database và filestore liên quan.
+
+Chỉ kiểm tra các thành phần cần thiết.
+Kế thừa preflight PASS còn hiệu lực.
+
+Không đoán đường dẫn hoặc cấu hình runtime.
+Không thay đổi project ngoài phạm vi.
+
+06. CÀI ĐẶT TOOLKIT
+
+Kiểm tra Toolkit và phiên bản hiện hữu.
+Tận dụng repository Toolkit đã có.
+
+Nếu chưa có, sử dụng repository chính thức.
+Xác minh release, commit, installer và QA.
+
+Không ghi đè GitHub credentials.
+Không in secrets ra terminal hoặc log.
+
+07. DISCOVERY VÀ LOCAL WORKSPACE
+
+Sử dụng:
+max-project-context discover
+max-workspace discover
+
+Xác minh repository và workflow trước khi
+khởi tạo LOCAL.
+
+Ưu tiên workspace:
+ /opt/workspaces/<project>/<repository>
+
+Tận dụng LOCAL hợp lệ đang tồn tại.
+
+Không tự động tạo hàng loạt workspace khi
+chưa xác minh phạm vi và workflow.
+
+Không thay đổi branch, HEAD hoặc working tree
+của runtime chỉ để chuẩn bị LOCAL.
+
+08. GIT WORKFLOW
+
+Workflow riêng của project có quyền ưu tiên.
+
+Không force push.
+Không bỏ qua branch protection.
+Không merge toàn bộ DEV vào MAIN nếu project
+áp dụng release theo từng feature.
+
+Ví dụ BYEBEO:
+MAIN -> task/fix -> DEV -> DEV PASS
+-> PILOT -> PILOT PASS -> Approval
+-> MAIN -> PROD PASS.
+
+Không áp dụng máy móc workflow BYEBEO
+cho project khác.
+
+09. FULL SOURCE
+
+Source thực tế là nguồn xác minh kỹ thuật.
+
+Không đoán model, field, method, XML ID,
+view, schema, dependency hoặc business logic.
+
+Tận dụng FULL SOURCE và source index đã có.
+Chỉ yêu cầu bổ sung source thực sự còn thiếu.
+
+Phân biệt source đã commit với thay đổi
+chưa commit trong working tree.
+
+10. QUY TRÌNH E2E
+
+Một feature hoặc nhóm yêu cầu hoặc phase.
+Một artifact triển khai có SHA256.
+Một terminal.
+Một kết quả nghiệm thu E2E.
+
+Gate 01: Safety & Preflight.
+Gate 02: Source Preparation.
+Gate 03: Automated QA.
+Gate 04: Git & PR.
+Gate 05: DEV Deployment.
+Gate 06: DEV UAT.
+Gate 07: Release Control.
+Gate 08: PROD Deployment & Acceptance.
+Gate 09: Cleanup & Context Checkpoint.
+
+Dừng khi FAIL.
+Không chạy tiếp qua gate chưa đạt.
+
+Các gate có thể được tái sử dụng khi baseline,
+phạm vi và evidence vẫn còn hiệu lực.
+
+11. LẬP TRÌNH VÀ QA
+
+Hoàn thiện đồng bộ backend, frontend,
+security, access rights, data, migration,
+version và automated tests.
+
+Kế thừa logic hiện hữu.
+Không custom lại từ đầu nếu có thể mở rộng.
+
+Kiểm tra script và mã nhúng trước khi giao.
+Ưu tiên QA transaction rollback khi an toàn.
+
+Không tạo database hoặc container QA dư thừa.
+Không xóa dữ liệu nghiệp vụ.
+
+12. TRIỂN KHAI VÀ NGHIỆM THU
+
+DEV technical PASS không thay thế DEV UAT.
+PROD chỉ triển khai sau khi được phê duyệt.
+
+Xác minh runtime contract thực tế.
+Không giả định base image có đầy đủ dependency
+đã được cài trong runtime hiện hữu.
+
+Hạn chế restart Odoo.
+Không restart PostgreSQL nếu không cần thiết.
+
+Kiểm tra version, registry, HTTP, logs,
+runtime health và nghiệp vụ liên quan.
+
+13. PROJECT CONTEXT
+
+Context riêng tư nằm ngoài business repository.
+
+Root mặc định:
+ /opt/max-project-context
+
+Cấu trúc:
+ config/<project>/
+ <project>/
+ exports/<project>/
+ deltas/<project>/
+ checkpoints/
+
+Không đưa customer source, dữ liệu nghiệp vụ,
+secrets hoặc context riêng tư lên Toolkit repo.
+
+14. NỘI DUNG CONTEXT BẮT BUỘC
+
+00_BOOTSTRAP.txt
+PROJECT_PROFILE.txt
+ENVIRONMENT.txt
+TECHNICAL_ARCHITECTURE.txt
+BUSINESS_REQUIREMENTS.txt
+DECISION_HISTORY.txt
+DEVELOPMENT_RULES.txt
+IMPLEMENTATION_STATUS.txt
+QA_UAT_CHECKPOINTS.txt
+KNOWN_ISSUES_LESSONS.txt
+PENDING_TASKS.txt
+
+Phân biệt thông tin đã xác minh, lịch sử,
+giả định, đề xuất và việc chưa hoàn thành.
+
+Không ghi PASS khi không có evidence.
+
+15. ĐĂNG KÝ VÀ PHÂN LOẠI SOURCE
+
+Đăng ký project bằng:
+max-project-context register PROJECT
+  --repo PATH --context PATH --groups FILE
+
+Source groups:
+- custom
+- third_party
+- platform
+
+Xác minh nhóm source bằng repository thực tế.
+Không tự động suy đoán toàn bộ addon custom.
+
+Bảo toàn context và cấu hình đã tồn tại.
+Không ghi đè cấu hình khác với bản đăng ký.
+
+16. EXPORT VÀ RETENTION
+
+CORE: context và metadata.
+CUSTOM: context và source thuộc nhóm custom.
+FULL: source text hợp lệ theo phạm vi engine.
+
+Các package có baseline, source index,
+skipped inventory và checksum manifest.
+
+Kiểm tra skipped inventory trước khi chia sẻ.
+Bộ lọc secrets chỉ là lớp bảo vệ bổ sung.
+
+Export thành công:
+- Validate package.
+- Publish latest pointer.
+- Cleanup package managed cũ đủ điều kiện.
+- Giữ latest theo từng scope.
+- Giữ pin và Delta base.
+- Báo dung lượng giải phóng.
+
+Export thất bại phải bảo toàn latest cũ.
+
+Không tự động xóa package legacy,
+checkpoint, backup, source hoặc filestore.
+
+17. DELTA VÀ CHUYỂN ĐOẠN CHAT
+
+Managed Delta phải bảo toàn đúng base archive.
+Kiểm tra khả năng restore trước khi nghiệm thu.
+
+Delta tạo ngoài wrapper phải chủ động bảo vệ
+base bằng pin hoặc protect-base.
+
+Khi chuyển chat:
+- Nạp package đã validate.
+- Đọc BOOTSTRAP và BASELINE.
+- Đọc context và SOURCE_INDEX.
+- Xác định phase, pending task và evidence.
+- Tiếp tục từ checkpoint hợp lệ gần nhất.
+
+Không coi thông tin lịch sử là trạng thái
+runtime hiện tại nếu chưa được xác minh.
+
+18. CLEANUP VÀ CẬP NHẬT CONTEXT
+
+Sau mỗi phase hoặc lần triển khai:
+- Dọn tài nguyên tạm đúng phạm vi.
+- Kiểm tra dung lượng trước và sau.
+- Cập nhật implementation status.
+- Cập nhật quyết định nghiệp vụ.
+- Cập nhật lỗi và bài học.
+- Cập nhật QA/UAT evidence.
+- Cập nhật pending tasks.
+- Xuất context mới khi cần handoff.
+
+Checkpoint không thay thế việc cập nhật
+nội dung context.
+
+Nếu phase FAIL, ghi rõ lỗi, baseline,
+thay đổi đã thực hiện và điểm tiếp tục.
+
+19. NGUYÊN TẮC PHỐI HỢP VỚI AI
+
+AI chủ động phân tích và hoàn thiện giải pháp.
+Chỉ hỏi quyết định quan trọng về nghiệp vụ,
+phạm vi, bảo mật, dữ liệu, kiến trúc hoặc
+phê duyệt phát hành.
+
+Không chia nhỏ công việc không cần thiết.
+Không yêu cầu chạy lại gate đã PASS.
+Không hứa đã triển khai khi chưa thực hiện.
+
+Báo cáo rõ:
+- PASS.
+- FAIL.
+- BLOCKED.
+- PENDING.
+- Baseline và candidate.
+- Evidence.
+- Thay đổi thực tế.
+- Giới hạn và quyết định cần xác minh.
+
+Kết thúc mỗi phase bằng trạng thái có thể
+tiếp tục chính xác trong đoạn chat mới.

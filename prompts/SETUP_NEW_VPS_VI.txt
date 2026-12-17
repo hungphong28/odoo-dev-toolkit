@@ -1,0 +1,20 @@
+Đọc và áp dụng MASTER_PROMPT_VI.txt.
+
+Xác định VPS, project, Git repository, runtime và
+Toolkit hiện hữu trước khi thay đổi.
+
+Kiểm tra phiên bản Toolkit đã được phê duyệt.
+Không tự ý nâng cấp hoặc ghi đè cấu hình GitHub.
+
+Dùng max-project-context discover để nhận diện project.
+Xác minh workflow riêng trước khi tạo LOCAL.
+
+Không tạo thêm Odoo/PostgreSQL chỉ để tạo LOCAL.
+Không thay đổi runtime, database hoặc filestore.
+
+Khởi tạo context riêng bên ngoài repository.
+Phân loại source bằng cấu hình đã xác minh.
+Đăng ký project và kiểm tra trạng thái.
+
+Xuất CORE/CUSTOM khi đủ context.
+Không báo hoàn thành nếu còn gate chưa PASS.

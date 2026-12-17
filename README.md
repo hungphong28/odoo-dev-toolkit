@@ -1,6 +1,6 @@
 # Odoo DEV Toolkit
 
-Version 0.1.1
+Version 0.3.0
 
 Reusable Git workspace management for Odoo Community projects
 running on one or many DEV servers.
@@ -97,3 +97,33 @@ See [Context Standard](docs/CONTEXT_STANDARD.md) for the optional max-context CL
 
 Use max-project-context for configured private projects.
 See docs/CONTEXT_STANDARD.md for setup and usage.
+
+## Unified Project Operations — v0.3.0
+
+max-project-context discover
+max-project-context list
+max-project-context status PROJECT
+max-project-context register PROJECT --repo PATH --context PATH --groups FILE
+max-project-context export PROJECT core
+max-project-context export PROJECT custom
+max-project-context export PROJECT full
+max-project-context latest PROJECT custom
+max-project-context storage PROJECT
+max-project-context cleanup PROJECT --dry-run
+max-project-context cleanup PROJECT
+max-project-context cleanup-all --dry-run
+max-project-context cleanup-all
+max-project-context pin PROJECT PACKAGE
+max-project-context unpin PROJECT PACKAGE
+max-project-context protect-base PROJECT PACKAGE
+max-project-context delta PROJECT PREVIOUS CURRENT
+
+Successful exports retain the latest managed package
+for each scope, plus pinned packages and protected
+delta bases.
+
+Unmanaged legacy packages are not automatically deleted.
+External delta bases must be explicitly protected.
+
+See docs/CONTEXT_LIFECYCLE.md and
+prompts/MASTER_PROMPT_VI.txt.

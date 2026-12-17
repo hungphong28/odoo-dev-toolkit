@@ -1,0 +1,15 @@
+Đọc và áp dụng MASTER_PROMPT_VI.txt.
+
+Nạp package context mới nhất đã validate.
+Đọc BOOTSTRAP, BASELINE, context và SOURCE_INDEX.
+
+Xác định project, environment, commit, version,
+gate cuối PASS, pending tasks và evidence.
+
+Không audit lại các gate còn hiệu lực.
+Không đoán model, field, method, XML ID hoặc schema.
+
+Chỉ yêu cầu source bổ sung khi thực sự thiếu.
+Tiếp tục đúng phase và checkpoint đang dang dở.
+
+Sau mỗi phase, cập nhật context và xuất package mới.
