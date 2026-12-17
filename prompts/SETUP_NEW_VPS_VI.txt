@@ -18,3 +18,11 @@ Phân loại source bằng cấu hình đã xác minh.
 
 Xuất CORE/CUSTOM khi đủ context.
 Không báo hoàn thành nếu còn gate chưa PASS.
+
+Cài GitHub CLI nếu thiếu và xác thực bằng gh auth login.
+Browser QA dùng chung VPS, không cài riêng từng project.
+Nếu đã có gh và auth PASS thì giữ nguyên. Nếu chưa có gh, review apt plan
+rồi cài gh trên Ubuntu/Debian; không in token.
+Kiểm tra runtime chung bằng max-browser-provision --check.
+Nếu cần cài mới: --prepare; --install-deps chỉ sau khi duyệt tác động host.
+Chạy max-browser-qa --synthetic. Không chạy trên PROD.

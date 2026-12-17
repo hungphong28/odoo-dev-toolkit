@@ -24,3 +24,8 @@ Project-specific Git workflows and explicit production
 approval take precedence over generic automation.
 
 Technical QA does not replace business acceptance.
+
+## Mandatory toolchain / Browser QA
+
+GitHub CLI and Git are required on LOCAL/DEV; use authenticated role-appropriate
+access. See BROWSER_QA.md for shared VPS runtime and project isolation.

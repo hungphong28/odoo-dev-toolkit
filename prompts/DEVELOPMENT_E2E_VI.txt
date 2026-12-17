@@ -18,3 +18,7 @@ Không xóa dữ liệu nghiệp vụ.
 Không restart dịch vụ nếu không cần thiết.
 
 Cập nhật context theo kết quả thực tế.
+
+LOCAL/DEV bắt buộc GitHub CLI đã auth, quyền theo vai trò.
+Nếu thay đổi UI: Browser QA Playwright + CDP, xác minh DEV DB/major,
+assertion đúng yêu cầu, evidence riêng. Smoke không thay thế UAT nghiệp vụ.

@@ -1,39 +1,24 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-bash -n "$HERE/bin/max-workspace"
-install -m 755 "$HERE/bin/max-workspace" \
-    /usr/local/bin/max-workspace
-command -v python3 >/dev/null
-python3 -c 'import sys; assert sys.version_info >= (3, 9)'
-python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$HERE/bin/max-context"
-install -m 755 "$HERE/bin/max-context" /usr/local/bin/max-context
-bash -n "$HERE/bin/max-project-context"
-install -m 755 "$HERE/bin/max-project-context" /usr/local/bin/max-project-context
-echo "INSTALL=PASS"
-
-
-# P10_CONTEXT_LIBRARY_INSTALL
-
-P10_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-P10_LIB=/usr/local/lib/max-odoo-toolkit
-
-install -d -m 0755 "$P10_LIB"
-
-for module in \
-    context_lifecycle.py \
-    context_operations.py \
-    context_cli.py \
-    context_registry.py \
-    context_delta.py
-do
-    install -m 0644 \
-        "$P10_ROOT/lib/$module" \
-        "$P10_LIB/$module"
-
-    cmp \
-        "$P10_ROOT/lib/$module" \
-        "$P10_LIB/$module"
-done
-
-echo "CONTEXT_LIBRARY_INSTALL=PASS"
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+[[ $EUID == 0 ]]
+for c in git gh bash python3; do command -v "$c" >/dev/null || { echo "MISSING=$c"; exit 1; }; done
+gh auth status --hostname github.com >/dev/null 2>&1 || { echo GITHUB_AUTH=BLOCKED; exit 1; }
+python3 -c 'import sys; assert sys.version_info >= (3,9)'
+for p in bin/max-workspace bin/max-project-context bin/max-browser-provision; do bash -n "$HERE/$p"; done
+python3 - "$HERE" <<'PY'
+import sys
+from pathlib import Path
+p=Path(sys.argv[1]); files=[p/'bin/max-context',p/'bin/max-browser-qa',*sorted((p/'lib').glob('*.py'))]
+for f in files: compile(f.read_text(),str(f),'exec')
+PY
+# Browser packages are provisioned once per VPS, separately from toolkit install.
+for p in runner.cjs policy.cjs; do if command -v node >/dev/null; then node --check "$HERE/browser/$p"; fi; done
+LIB=/usr/local/lib/max-odoo-toolkit
+install -d -m 0755 "$LIB/browser"
+for f in "$HERE"/lib/context_*.py; do install -m 0644 "$f" "$LIB/"; done
+for f in runner.cjs policy.cjs package.json package-lock.json; do install -m 0644 "$HERE/browser/$f" "$LIB/browser/"; done
+for c in max-workspace max-context max-project-context max-browser-qa max-browser-provision; do install -m 0755 "$HERE/bin/$c" /usr/local/bin/; cmp "$HERE/bin/$c" "/usr/local/bin/$c"; done
+install -d -m 0755 /usr/local/share/max-odoo-toolkit/prompts
+for p in "$HERE"/prompts/*.txt; do install -m 0644 "$p" /usr/local/share/max-odoo-toolkit/prompts/; done
+echo INSTALL=PASS

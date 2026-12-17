@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+export LC_ALL=C
+R=/opt/max-browser-qa
+U=max-browser-qa
+HERE=$(cd "$(dirname "$0")" && pwd)
+PKG="$HERE/../lib/max-odoo-toolkit/browser"
+[[ -f "$PKG/package-lock.json" ]] || PKG="$HERE/../browser"
+MODE=${1:---check}
+[[ $EUID == 0 ]] || { echo ROOT_REQUIRED; exit 1; }
+[[ $MODE == --check || $MODE == --prepare || $MODE == --install-deps ]] || exit 2
+command -v node npm runuser flock >/dev/null
+node -e 'if(+process.versions.node.split(".")[0]<20)process.exit(1)'
+# Never replace an existing runtime or user configuration.
+if [[ ! -e $R ]]; then
+ [[ $MODE == --prepare ]] || { echo BROWSER_RUNTIME_MISSING; exit 1; }
+ [[ ! -L $R ]]; install -d -m 0755 "$R"
+fi
+[[ -d $R && ! -L $R && $(stat -c '%u:%a' "$R") == 0:755 ]]
+[[ ! -L $R/.browser.lock ]]
+exec 9>>"$R/.browser.lock"
+flock -n 9
+if [[ $MODE == --prepare && ! -e $R/node_modules && ! -e $R/browsers ]]; then
+ if ! id "$U" >/dev/null 2>&1; then useradd --system --home-dir "$R/home" --shell /usr/sbin/nologin "$U"; fi
+ [[ $(id -u "$U") != 0 ]]
+ for g in $(id -nG "$U"); do case $g in root|sudo|docker|adm|lxd|disk) exit 1;; esac; done
+ if [[ ! -e $R/home ]]; then install -d -m 0700 -o "$U" -g "$(id -gn "$U")" "$R/home"; fi
+ [[ -d $R/home && ! -L $R/home && $(stat -c '%u:%a' "$R/home") == "$(id -u "$U"):700" ]]
+ tmp=$(mktemp -d "$R/.provision.XXXXXX")
+ trap 'rm -rf -- "$tmp"' EXIT
+ chown "$U:$(id -gn "$U")" "$tmp"
+ install -o "$U" -m 0600 "$PKG/package.json" "$PKG/package-lock.json" "$tmp/"
+ runuser -u "$U" -- env -i PATH=/usr/bin:/bin HOME="$R/home" PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --prefix "$tmp" --ignore-scripts --no-audit --no-fund
+ runuser -u "$U" -- env -i PATH=/usr/bin:/bin HOME="$R/home" PLAYWRIGHT_BROWSERS_PATH="$tmp/browsers" "$tmp/node_modules/.bin/playwright" install chromium --only-shell
+ cmp "$PKG/package.json" "$tmp/package.json"; cmp "$PKG/package-lock.json" "$tmp/package-lock.json"
+ # The QA user must not be able to modify shared executable code.
+ chown -Rh root:root "$tmp/node_modules" "$tmp/browsers"
+ chmod -R a+rX,go-w "$tmp/node_modules" "$tmp/browsers"
+ install -m 0644 "$PKG/package.json" "$PKG/package-lock.json" "$R/"
+ mv -T "$tmp/node_modules" "$R/node_modules";mv -T "$tmp/browsers" "$R/browsers"
+fi
+cmp "$PKG/package-lock.json" "$R/package-lock.json"
+for tree in "$R/node_modules" "$R/browsers"; do
+ [[ -d $tree && ! -L $tree ]]
+ [[ -z $(find "$tree" ! -user root -print -quit) ]]
+ [[ -z $(find "$tree" ! -type l -perm /022 -print -quit) ]]
+done
+node -e 'if(require(process.argv[1]).version!=="1.66.0")process.exit(1)' "$R/node_modules/playwright/package.json"
+mapfile -t shells < <(find "$R/browsers" -type f -path '*/chrome-headless-shell-linux64/chrome-headless-shell' -print)
+((${#shells[@]}==1));CHROME=${shells[0]}
+[[ $CHROME == "$R/browsers/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell" && -x $CHROME ]]
+LDDS=$(ldd "$CHROME")
+if grep 'not found' <<<"$LDDS"; then
+ if [[ $MODE != --install-deps ]]; then
+  echo 'SYSTEM_DEPENDENCIES=PENDING';echo 'Review: max-browser-provision --install-deps (host apt changes; schedule maintenance first)';exit 1
+ fi
+ export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
+ # Explicit maintenance action only; do not run apt upgrade/autoremove.
+ "$R/node_modules/.bin/playwright" install-deps chromium
+ LDDS=$(ldd "$CHROME"); ! grep 'not found' <<<"$LDDS"
+fi
+if [[ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns && $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns) == 1 ]]; then
+ profile=/etc/apparmor.d/max-browser-qa-chromium
+ if [[ $MODE != --check ]]; then
+  candidate=$(mktemp);trap 'rm -f -- "$candidate"; if [[ -n ${tmp:-} ]]; then rm -rf -- "$tmp"; fi' EXIT
+  cat > "$candidate" <<EOF
+abi <abi/4.0>,
+include <tunables/global>
+
+profile max-browser-qa-chromium "$CHROME" flags=(unconfined) {
+    userns,
+}
+EOF
+  apparmor_parser -Q -T "$candidate"
+  if [[ -e $profile || -L $profile ]]; then [[ ! -L $profile ]];cmp "$candidate" "$profile";else install -m 0644 "$candidate" "$profile";fi
+  apparmor_parser -r "$profile"
+ fi
+ [[ -f $profile && ! -L $profile ]]
+ grep -Fq "profile max-browser-qa-chromium \"$CHROME\"" "$profile"
+ grep -Fq 'max-browser-qa-chromium ' /sys/kernel/security/apparmor/profiles
+fi
+# Check alone is not a browser launch acceptance.
+echo BROWSER_RUNTIME_FILES=PASS

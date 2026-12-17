@@ -1,0 +1,8 @@
+{
+  "name": "max-browser-qa-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}

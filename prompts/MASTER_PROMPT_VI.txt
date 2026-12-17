@@ -328,3 +328,32 @@ Báo cáo rõ:
 
 Kết thúc mỗi phase bằng trạng thái có thể
 tiếp tục chính xác trong đoạn chat mới.
+
+20. GITHUB CLI VÀ BROWSER QA
+
+LOCAL/DEV bắt buộc Git, gh, Bash, Python 3.
+Kiểm tra gh auth status và quyền repository theo vai trò.
+Không in token, không ghi đè credentials, không bypass approval.
+PROD không bắt buộc gh nếu không sử dụng.
+
+Playwright + Chromium + CDP dùng chung mỗi VPS DEV.
+Pin phiên bản, runtime root quản lý, chạy non-root, bật sandbox.
+Không tắt AppArmor hoặc sysctl toàn VPS.
+Mỗi project có cấu hình, tài khoản, session và evidence riêng.
+Một job mỗi VPS; không chia sẻ cookie hoặc credentials.
+Không chạy trên PROD; xác minh URL và database DEV trước QA.
+Không đưa screenshot/trace chứa dữ liệu nhạy cảm vào handoff.
+Browser smoke không thay thế business assertions hoặc UAT.
+
+Trên VPS mới: nếu chưa có gh, kiểm tra kế hoạch apt và cài gh;
+chỉ gh auth login khi chưa xác thực, không in token.
+Cài toolkit theo phiên bản đã phê duyệt; kiểm tra runtime browser hiện có.
+max-browser-provision --prepare chỉ dùng khi cần provision;
+--install-deps là bước bảo trì host có phê duyệt riêng.
+max-browser-qa --synthetic phải PASS trước Browser QA project.
+Cấu hình browser.json riêng: environment=dev, HTTPS origin, database,
+Odoo major 18 hoặc 19, checks chỉ đọc; xác minh từ runtime DEV.
+max-browser-qa PROJECT chỉ xác nhận trang login; --login mới xác minh
+session DB/major và assertion; --checkpoint ghi evidence kỹ thuật.
+Không báo UAT nghiệp vụ chỉ từ Browser QA smoke. Không lưu trace login,
+không để token, password, cookie, response body trong log/context.
