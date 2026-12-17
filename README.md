@@ -1,6 +1,6 @@
 # Odoo DEV Toolkit
 
-Version 0.3.0
+Version 0.4.0
 
 Reusable Git workspace management for Odoo Community projects
 running on one or many DEV servers.
@@ -127,3 +127,12 @@ External delta bases must be explicitly protected.
 
 See docs/CONTEXT_LIFECYCLE.md and
 prompts/MASTER_PROMPT_VI.txt.
+
+## Browser QA (v0.4.0)
+
+GitHub CLI (`gh`) is mandatory on LOCAL/DEV. On a new VPS install it if
+missing, authenticate with `gh auth login --hostname github.com`, and verify
+repository permissions. Do not overwrite existing GitHub identity or credentials.
+
+The shared runtime uses Playwright 1.66.0 / pinned Chromium, a non-root QA
+account and the Chromium sandbox. See [Browser QA](docs/BROWSER_QA.md).

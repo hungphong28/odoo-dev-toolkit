@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Shared, serial, private browser QA. No credentials in argv, files or logs."""
+import argparse, fcntl, getpass, hashlib, json, os, pwd, re, shutil, signal, stat, subprocess, sys, tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+ROOT=Path('/opt/max-project-context'); RUNTIME=Path('/opt/max-browser-qa'); USER='max-browser-qa'; VERSION='1.66.0'
+RUNNER=Path(__file__).resolve().parent.parent/'lib/max-odoo-toolkit/browser/runner.cjs'
+if not RUNNER.is_file(): RUNNER=Path(__file__).resolve().parent.parent/'browser/runner.cjs'
+class Blocked(ValueError): pass
+def require(ok, reason):
+    if not ok: raise Blocked(reason)
+def secure(path, kind=None):
+    path=Path(path); require(path.is_absolute(),'absolute_path_required')
+    for p in [path,*path.parents]:
+        s=p.lstat(); require(not stat.S_ISLNK(s.st_mode) and s.st_uid==0 and not s.st_mode&0o022,'unsafe_root_path')
+        if p!=path: require(stat.S_ISDIR(s.st_mode),'unsafe_parent')
+    if kind=='file': require(path.is_file() and path.stat().st_nlink==1,'regular_file_required')
+    if kind=='dir': require(path.is_dir(),'directory_required')
+    return path
+def parse_config(cfg):
+    require(isinstance(cfg,dict) and set(cfg)<= {'environment','url','database','odoo_version','checks','read_rpc'},'invalid_config_keys')
+    require(cfg.get('environment')=='dev','dev_only')
+    url=cfg.get('url'); require(isinstance(url,str) and not re.search(r'[\s\\]',url),'invalid_url'); u=urlsplit(url)
+    require(u.scheme=='https' and u.hostname and not u.username and not u.password and u.path in ('','/') and not u.query and not u.fragment,'https_origin_required')
+    require(isinstance(cfg.get('database'),str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,100}',cfg['database']),'invalid_database')
+    require(type(cfg.get('odoo_version')) is int and cfg['odoo_version'] in (18,19),'unsupported_odoo_version')
+    checks=cfg.get('checks',[]); require(isinstance(checks,list) and len(checks)<=12,'invalid_checks')
+    for c in checks:
+        require(isinstance(c,dict) and set(c)<= {'path','selector','text'} and isinstance(c.get('selector'),str) and 0<len(c['selector'])<=300,'invalid_selector')
+        if 'path' in c:
+            p=c['path']; require(isinstance(p,str) and len(p)<=500 and re.fullmatch(r'/(?:odoo|web)(?:[/?#][^\s\\]*)?',p) and not '..' in p and not re.search(r'(?i)%2f|%5c|%2e',p),'invalid_check_path')
+        if 'text' in c: require(isinstance(c['text'],str) and len(c['text'])<=300,'invalid_expected_text')
+    rpc=cfg.get('read_rpc')
+    if rpc is not None:
+        require(isinstance(rpc,dict) and set(rpc)=={'source_commit','methods'},'invalid_read_rpc')
+        require(isinstance(rpc['source_commit'],str) and re.fullmatch(r'[0-9a-f]{40}',rpc['source_commit']),'invalid_read_rpc_commit')
+        methods=rpc['methods'];require(isinstance(methods,list) and 0<len(methods)<=32,'invalid_read_rpc_methods')
+        seen=set()
+        for item in methods:
+            require(isinstance(item,dict) and set(item)=={'model','method'},'invalid_read_rpc_entry')
+            model,method=item['model'],item['method']
+            require(isinstance(model,str) and re.fullmatch(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+',model) and len(model)<=100,'invalid_read_rpc_model')
+            require(isinstance(method,str) and re.fullmatch(r'get_[a-z][a-z0-9_]{0,75}',method),'invalid_read_rpc_method')
+            pair=(model,method);require(pair not in seen,'duplicate_read_rpc');seen.add(pair)
+    return cfg
+
+def verify_read_rpc(cfg,commit):
+    rpc=cfg.get('read_rpc')
+    require(rpc is None or rpc['source_commit']==commit,'read_rpc_review_required_for_current_commit')
+    return [] if rpc is None else rpc['methods']
+
+def cmd(*a): return subprocess.check_output(a,text=True,stderr=subprocess.DEVNULL).strip()
+def runtime_check():
+    secure(RUNTIME,'dir'); secure(RUNNER,'file'); secure(RUNNER.with_name('policy.cjs'),'file')
+    account=pwd.getpwnam(USER); require(account.pw_uid!=0,'root_browser_forbidden')
+    require(not set(cmd('id','-nG',USER).split())&{'root','sudo','docker','adm','lxd','disk'},'qa_user_privileged')
+    for p in [RUNTIME/'package.json',RUNTIME/'package-lock.json']:
+        secure(p,'file')
+    require(json.loads((RUNTIME/'package.json').read_text())['dependencies']['playwright']==VERSION,'playwright_version')
+    for tree in [RUNTIME/'node_modules',RUNTIME/'browsers']:
+        secure(tree,'dir')
+        for p in tree.rglob('*'):
+            s=p.lstat(); require(s.st_uid==0,'runtime_not_root_owned')
+            if p.is_symlink(): require(p.resolve().is_relative_to(tree) and p.exists(),'runtime_symlink_escape')
+            else: require(not s.st_mode&0o022,'runtime_writable')
+    require(json.loads((RUNTIME/'node_modules/playwright/package.json').read_text())['version']==VERSION,'playwright_installed_version')
+    return account
+
+def copy_private(job,out,name,uid,maxsize):
+    # Never follow artifacts supplied by the lower-privilege browser user.
+    flags=os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK
+    dfd=os.open(job,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        fd=os.open(name,flags,dir_fd=dfd)
+        with os.fdopen(fd,'rb') as source:
+            s=os.fstat(source.fileno()); require(stat.S_ISREG(s.st_mode) and s.st_uid==uid and s.st_nlink==1 and s.st_size<=maxsize,'unsafe_artifact')
+            with (out/name).open('xb') as dest:
+                data=source.read(maxsize+1);require(len(data)<=maxsize,'artifact_size');dest.write(data)
+    finally: os.close(dfd)
+
+def run(a):
+    require(os.geteuid()==0,'root_operator_required'); os.umask(0o077)
+    require(shutil.which('systemd-run') and shutil.which('systemctl'),'systemd_required')
+    account=runtime_check(); require(a.synthetic or re.fullmatch(r'[a-z0-9][a-z0-9_-]*',a.project or ''),'invalid_project')
+    require(not a.synthetic or not(a.login or a.screenshot or a.checkpoint),'synthetic_options')
+    require(not a.checkpoint or a.login,'checkpoint_requires_authentication')
+    secure(ROOT,'dir'); secure(ROOT/'checkpoints','dir')
+    cfg={'synthetic':True}; commit=None; repo=None
+    if not a.synthetic:
+        d=secure(ROOT/'config'/a.project,'dir'); cfg=parse_config(json.loads(secure(d/'browser.json','file').read_text()));cfg=dict(cfg)
+        repo=secure(d/'repo','file').read_text().strip();require(os.path.isabs(repo),'repo_absolute')
+        commit=cmd('git','-C',repo,'rev-parse','HEAD');require(not cmd('git','-C',repo,'status','--porcelain'),'dirty_source')
+        cfg['read_rpc_methods']=verify_read_rpc(cfg,commit);cfg.pop('read_rpc',None)
+        cfg['authenticated']=a.login;cfg['screenshot']=a.screenshot
+    lockfd=os.open(RUNTIME/'.browser.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+    try:
+        s=os.fstat(lockfd);require(stat.S_ISREG(s.st_mode) and s.st_uid==0 and s.st_nlink==1 and not s.st_mode&0o077,'unsafe_browser_lock')
+        try: fcntl.flock(lockfd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError: raise Blocked('browser_job_already_running')
+        require(shutil.disk_usage(RUNTIME).free>=1024**3,'disk_below_1GiB')
+        available=int(re.search(r'^MemAvailable:\s+(\d+)',Path('/proc/meminfo').read_text(),re.M).group(1));require(available>=1024**2,'memory_below_1GiB')
+        if a.login:
+            require(sys.stdin.isatty() or Path('/dev/tty').exists(),'interactive_tty_required')
+            with open('/dev/tty','r') as tty:
+                print('DEV QA login (not stored): ',end='',file=sys.stderr,flush=True);cfg['login']=tty.readline().strip();cfg['password']=getpass.getpass('DEV QA password (not stored): ')
+            require(cfg['login'] and cfg['password'],'empty_credentials')
+        runs=RUNTIME/'runs';runs.mkdir(mode=0o711,exist_ok=True);secure(runs,'dir');os.chmod(runs,0o711)
+        out=Path(tempfile.mkdtemp(prefix='browser_'+('synthetic' if a.synthetic else a.project)+'_',dir=ROOT/'checkpoints'))
+        job=Path(tempfile.mkdtemp(prefix='job-',dir=runs));os.chown(job,account.pw_uid,account.pw_gid)
+        result={'status':'FAIL','stage':'runner'}
+        try:
+            # A fresh HOME/profile and empty inherited environment isolates sessions.
+            # The transient service contains Chromium even if Node is killed or detached.
+            unit='max-browser-qa-'+job.name+'.service'
+            args=['systemd-run','--quiet','--wait','--pipe','--collect','--unit='+unit,'--uid='+USER,'--gid='+str(account.pw_gid),'--working-directory='+str(job),
+                  '--property=KillMode=control-group','--property=RuntimeMaxSec=140s','--property=TimeoutStopSec=10s',
+                  '--property=MemoryMax=1536M','--property=CPUQuota=100%','--property=TasksMax=256','--property=UMask=0077',
+                  '/usr/bin/env','-i','PATH=/usr/bin:/bin','HOME='+str(job),'TMPDIR='+str(job),'PLAYWRIGHT_BROWSERS_PATH='+str(RUNTIME/'browsers'),'/usr/bin/node',str(RUNNER)]
+            proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,cwd=job,start_new_session=True)
+            try: raw,_=proc.communicate(json.dumps(cfg),timeout=165)
+            except BaseException:
+                subprocess.run(['systemctl','stop',unit],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=20)
+                try: os.killpg(proc.pid,signal.SIGKILL)
+                except ProcessLookupError: pass
+                proc.wait();raise
+            finally: cfg.pop('password',None);cfg.pop('login',None)
+            require(len(raw)<=65536,'invalid_runner_output'); result=json.loads(raw)
+            require(result.get('status')=='PASS' and proc.returncode==0,'browser_assertion_failed')
+            if not a.synthetic:
+                require(cmd('git','-C',repo,'rev-parse','HEAD')==commit and not cmd('git','-C',repo,'status','--porcelain'),'source_changed_during_qa')
+                if a.login: require(result.get('database_verified') and result.get('odoo_major_verified'),'session_unverified')
+            for name in (['smoke.png','trace.zip'] if a.synthetic else ['screen.png'] if a.screenshot else []):
+                copy_private(job,out,name,account.pw_uid,25*1024*1024)
+        except BaseException as e:
+            result['status']='FAIL';result['reason']=str(e) if isinstance(e,Blocked) else type(e).__name__
+        finally:
+            shutil.rmtree(job);result.update(project=a.project or 'synthetic',commit=commit,playwright=VERSION)
+            (out/'result.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n'); files=sorted(out.iterdir());(out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in files))
+        print('EVIDENCE='+str(out)); print('QA_SCOPE='+str(result.get('scope','unknown'))); print('BROWSER_QA='+result['status'])
+        if result['status']!='PASS':
+            print('FAIL_STAGE='+str(result.get('stage','unknown')))
+            print('COUNTERS='+json.dumps(result.get('counters',{}),sort_keys=True))
+            print('BLOCKED_ROUTES='+json.dumps(result.get('blocked',[])))
+            return 1
+        if a.checkpoint:
+            subprocess.run(['/usr/local/bin/max-project-context','checkpoint',a.project,'BROWSER_QA_TECHNICAL',str(out/'result.json')],check=True)
+        return 0
+    finally: os.close(lockfd)
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('project',nargs='?');p.add_argument('--synthetic',action='store_true');p.add_argument('--login',action='store_true');p.add_argument('--screenshot',action='store_true',help='explicit opt-in: private screenshot may contain customer data');p.add_argument('--checkpoint',action='store_true',help='record authenticated technical PASS only');a=p.parse_args();return run(a)
+if __name__=='__main__':
+    try: sys.exit(main())
+    except Exception as e: print('BROWSER_QA=BLOCKED '+(str(e) if isinstance(e,Blocked) else type(e).__name__),file=sys.stderr);sys.exit(1)
