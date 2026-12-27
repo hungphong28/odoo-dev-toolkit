@@ -1,6 +1,6 @@
 # Odoo DEV Toolkit
 
-Version 0.4.0
+Version 0.5.0
 
 Reusable Git workspace management for Odoo Community projects
 running on one or many DEV servers.
@@ -20,7 +20,11 @@ Bridge must never mount LOCAL as their active source.
 Clone the repository using an authorized GitHub SSH identity,
 then run:
 
-    sudo bash install.sh
+    PREFIX=$(mktemp -d /opt/max-toolkit-install-qa.XXXXXX)
+    sudo chmod 755 "$PREFIX"
+    sudo bash install.sh --qa-prefix "$PREFIX" --manifest /path/to/source-manifest.json
+
+Versioned QA installation only. Production activation requires separate release approval.
 
 ## Commands
 
@@ -35,7 +39,7 @@ The discovery command handles common `/opt/*-dev` and
 
 ## Git workflow
 
-For projects adopting the approved ByeBeo workflow:
+For projects adopting the approved DEMO_PROJECT workflow:
 
 1. Create task/fix from latest origin/main in LOCAL.
 2. Develop, validate, commit and push task/fix.

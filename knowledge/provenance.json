@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "observations": [
+    {
+      "id": "superpowers",
+      "path": "skills/systematic-debugging/SKILL.md",
+      "blob": "49ac00f03e8d6cd4e5bcc231baab562530e0841d",
+      "level": "document-reviewed",
+      "approval": "pending"
+    },
+    {
+      "id": "agent-skills",
+      "path": "docs/specification.mdx",
+      "blob": "d9a2db099d905da8b879a5c6f996728073985279",
+      "level": "document-reviewed",
+      "approval": "pending"
+    },
+    {
+      "id": "happier",
+      "path": "README.md",
+      "blob": "47242244f44e6766537d6a35902f2bc29cb534e2",
+      "level": "document-reviewed",
+      "approval": "pending"
+    },
+    {
+      "id": "rtk",
+      "path": "README.md",
+      "blob": "af54e5573684f7a3f24e69db1fa70b661af190eb",
+      "level": "document-reviewed",
+      "approval": "pending"
+    },
+    {
+      "id": "context-mode",
+      "path": "LICENSE",
+      "blob": "15259beb88afda1c8790d41cdf948c9e0e4f211d",
+      "level": "document-reviewed",
+      "approval": "pending"
+    },
+    {
+      "id": "serena",
+      "path": "README.md",
+      "blob": "3370ac7db89c5d89599f869335056e35210058a1",
+      "level": "document-reviewed",
+      "approval": "pending"
+    },
+    {
+      "id": "aider",
+      "path": "aider/repomap.py",
+      "blob": "541bba6ef4a5385b8cf032201ec6e3f3e32a6ea6",
+      "level": "document-reviewed",
+      "approval": "pending"
+    }
+  ]
+}

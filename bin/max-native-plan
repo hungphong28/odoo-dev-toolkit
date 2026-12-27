@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Offline orchestration planner. Never grants execution authorization."""
+import sys as _max_sys, os as _max_os
+_max_sys.dont_write_bytecode = True
+_max_os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
+import argparse,json,hashlib,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'lib'))
+from native_execution_v050 import decide_continuation
+from task_continuity import TaskStore
+
+def bundle(root,names):
+    root=root.resolve(strict=True); result={}; total=0
+    for name in names:
+        p=Path(name)
+        if p.is_absolute() or '..' in p.parts or name in result: raise ValueError('invalid bundle path')
+        target=root/p
+        if target.resolve(strict=True)!=target or not target.is_file(): raise ValueError('nonregular bundle path')
+        with target.open('rb') as f: data=f.read(1048577)
+        total+=len(data)
+        if total>1048576: raise ValueError('bundle too large')
+        result[name]={'sha256':hashlib.sha256(data).hexdigest(),'content':data.decode('utf-8')}
+    return result
+
+def plan(task,failure):
+    state=TaskStore(task).resume()
+    # No live readiness or approval is inferred from historical evidence.
+    decision=decide_continuation(state['provider'],failure,{},checkpoint_verified=False,pending_approval=True)
+    return {'resume':state,'decision':decision,'failure':failure,'execution_authorized':False,'model_request':False}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest='command',required=True)
+    q=sub.add_parser('plan'); q.add_argument('--task',type=Path,required=True); q.add_argument('--failure',required=True)
+    q=sub.add_parser('bundle'); q.add_argument('--root',type=Path,required=True); q.add_argument('files',nargs='+')
+    a=p.parse_args(); result=plan(a.task,a.failure) if a.command=='plan' else bundle(a.root,a.files)
+    print(json.dumps(result,sort_keys=True,ensure_ascii=True))
+if __name__=='__main__': main()

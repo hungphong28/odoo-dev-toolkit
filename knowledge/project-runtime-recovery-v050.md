@@ -1,0 +1,2 @@
+# Project runtime recovery
+OAuth 401 expired token: stop, preserve original journal, reauthenticate, require explicit retry approval, reconcile before new grant. Zero reported tokens alone is not proof of no request. Never replay a completed provider. Historical synthetic live evidence: private initial and recovery acceptance checkpoints. CLI fixture mode is not customer-source execution. Historical reconciliation is read-only. Live recovery automation and real Odoo coding remain unverified.

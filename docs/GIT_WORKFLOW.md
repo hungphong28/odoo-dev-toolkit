@@ -1,6 +1,6 @@
 # Git release workflow
 
-Authoritative source: the project-approved ByeBeo GIT_WORKFLOW.md.
+Authoritative source: the project-approved DEMO_PROJECT GIT_WORKFLOW.md.
 
 main    = production
 pilot   = approved release staging

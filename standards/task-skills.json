@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "always": [
+    "max-security-approval",
+    "max-evidence-verification"
+  ],
+  "tasks": {
+    "debug": [
+      "max-systematic-debugging"
+    ],
+    "odoo": [
+      "max-odoo-source"
+    ],
+    "handoff": [
+      "max-context-handoff"
+    ],
+    "optimization": [
+      "max-token-discipline"
+    ]
+  }
+}

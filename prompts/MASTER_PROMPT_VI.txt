@@ -117,12 +117,12 @@ Không bỏ qua branch protection.
 Không merge toàn bộ DEV vào MAIN nếu project
 áp dụng release theo từng feature.
 
-Ví dụ BYEBEO:
+Ví dụ DEMO_PROJECT:
 MAIN -> task/fix -> DEV -> DEV PASS
 -> PILOT -> PILOT PASS -> Approval
 -> MAIN -> PROD PASS.
 
-Không áp dụng máy móc workflow BYEBEO
+Không áp dụng máy móc workflow DEMO_PROJECT
 cho project khác.
 
 09. FULL SOURCE

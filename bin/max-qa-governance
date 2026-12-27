@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+export PYTHONDONTWRITEBYTECODE=1
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+exec python3 -B "$ROOT/lib/qa_governance.py" "$@"

@@ -1,0 +1,19 @@
+{
+  "scope": "SYNTHETIC_CONTEXT_HANDOFF_EVIDENCE_ACCEPTANCE",
+  "totals": {
+    "execution_count": 7,
+    "input_tokens": 173746,
+    "output_tokens": 3187,
+    "total_tokens": 176933,
+    "cached_input_tokens_known": 143700,
+    "unknown_cache_records": 0
+  },
+  "business_failed_records": 1,
+  "simulated_quota": true,
+  "native_coding_verified": false,
+  "independent_billing_verified": false,
+  "production_access": false,
+  "new_model_requests": 0,
+  "legacy_cli_changed": false,
+  "full_runtime_release_ready": false
+}

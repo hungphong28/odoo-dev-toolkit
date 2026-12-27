@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """Shared, serial, private browser QA. No credentials in argv, files or logs."""
+import sys as _max_sys, os as _max_os
+_max_sys.dont_write_bytecode = True
+_max_os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
 import argparse, fcntl, getpass, hashlib, json, os, pwd, re, shutil, signal, stat, subprocess, sys, tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -50,6 +53,15 @@ def verify_read_rpc(cfg,commit):
     return [] if rpc is None else rpc['methods']
 
 def cmd(*a): return subprocess.check_output(a,text=True,stderr=subprocess.DEVNULL).strip()
+def browser_node():
+    for candidate in (
+        Path('/opt/max-ai-runtime-v050/node/bin/node'),
+        Path('/usr/bin/node')
+    ):
+        if candidate.is_file() and os.access(candidate,os.X_OK):
+            return str(secure(candidate,'file'))
+    raise Blocked('node_runtime_missing')
+
 def runtime_check():
     secure(RUNTIME,'dir'); secure(RUNNER,'file'); secure(RUNNER.with_name('policy.cjs'),'file')
     account=pwd.getpwnam(USER); require(account.pw_uid!=0,'root_browser_forbidden')
@@ -115,7 +127,7 @@ def run(a):
             args=['systemd-run','--quiet','--wait','--pipe','--collect','--unit='+unit,'--uid='+USER,'--gid='+str(account.pw_gid),'--working-directory='+str(job),
                   '--property=KillMode=control-group','--property=RuntimeMaxSec=140s','--property=TimeoutStopSec=10s',
                   '--property=MemoryMax=1536M','--property=CPUQuota=100%','--property=TasksMax=256','--property=UMask=0077',
-                  '/usr/bin/env','-i','PATH=/usr/bin:/bin','HOME='+str(job),'TMPDIR='+str(job),'PLAYWRIGHT_BROWSERS_PATH='+str(RUNTIME/'browsers'),'/usr/bin/node',str(RUNNER)]
+                  '/usr/bin/env','-i','PATH=/usr/bin:/bin','HOME='+str(job),'TMPDIR='+str(job),'PLAYWRIGHT_BROWSERS_PATH='+str(RUNTIME/'browsers'),browser_node(),str(RUNNER)]
             proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,cwd=job,start_new_session=True)
             try: raw,_=proc.communicate(json.dumps(cfg),timeout=165)
             except BaseException:
@@ -143,7 +155,7 @@ def run(a):
             print('BLOCKED_ROUTES='+json.dumps(result.get('blocked',[])))
             return 1
         if a.checkpoint:
-            subprocess.run(['/usr/local/bin/max-project-context','checkpoint',a.project,'BROWSER_QA_TECHNICAL',str(out/'result.json')],check=True)
+            subprocess.run([str(Path(__file__).resolve().with_name('max-project-context')),'checkpoint',a.project,'BROWSER_QA_TECHNICAL',str(out/'result.json')],check=True)
         return 0
     finally: os.close(lockfd)
 

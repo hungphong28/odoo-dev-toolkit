@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Read-only native execution evidence CLI; never launches providers."""
+import sys as _max_sys, os as _max_os
+_max_sys.dont_write_bytecode = True
+_max_os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
+import argparse,json,sqlite3,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'lib'))
+from native_execution_v050 import parse_usage
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('command',choices=['status'])
+    p.add_argument('--ledger',type=Path,required=True)
+    a=p.parse_args()
+    if not a.ledger.is_file() or a.ledger.is_symlink(): p.error('regular ledger required')
+    if Path(str(a.ledger)+'-wal').exists() or Path(str(a.ledger)+'-journal').exists(): p.error('ledger must be closed snapshot')
+    with sqlite3.connect(a.ledger.resolve().as_uri()+'?mode=ro&immutable=1',uri=True) as db:
+        if db.execute('pragma integrity_check').fetchone()[0]!='ok': raise ValueError('ledger integrity')
+        rows=[json.loads(r[0]) for r in db.execute('select payload from executions')]
+    totals=dict(execution_count=0,input_tokens=0,output_tokens=0,total_tokens=0,cached_input_tokens_known=0,unknown_cache_records=0)
+    failed=0
+    for r in rows:
+        if r.get('execution_kind')!='LIVE': continue
+        u=parse_usage(r['usage']); totals['execution_count']+=1
+        for k in ('input_tokens','output_tokens','total_tokens'): totals[k]+=u[k]
+        cache=u.get('cached_input_tokens')
+        if cache is None: totals['unknown_cache_records']+=1
+        else: totals['cached_input_tokens_known']+=cache
+        failed+=r.get('business_status')=='FAILED'
+    print(json.dumps(dict(totals=totals,business_failed_records=failed,execution_authorized=False,full_runtime_release_ready=False),sort_keys=True))
+if __name__=='__main__': main()

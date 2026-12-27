@@ -1,0 +1,235 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "id": "superpowers",
+      "url": "https://github.com/obra/superpowers",
+      "category": "discipline",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "agent-skills",
+      "url": "https://github.com/agentskills/agentskills",
+      "category": "skills",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "addy",
+      "url": "https://github.com/addyosmani/agent-skills",
+      "category": "discipline",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "openspec",
+      "url": "https://github.com/Fission-AI/OpenSpec",
+      "category": "specification",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "happier",
+      "url": "https://github.com/happier-dev/happier",
+      "category": "workspace",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "openhands",
+      "url": "https://github.com/OpenHands/OpenHands",
+      "category": "workspace",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "acp",
+      "url": "https://github.com/agentclientprotocol/agent-client-protocol",
+      "category": "protocol",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "relay",
+      "url": "https://github.com/RA1NM4KER/agent-relay",
+      "category": "continuity",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "casr",
+      "url": "https://github.com/Dicklesworthstone/cross_agent_session_resumer",
+      "category": "continuity",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "agentswap",
+      "url": "https://github.com/bojieli/agentswap",
+      "category": "continuity",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "rtk",
+      "url": "https://github.com/rtk-ai/rtk",
+      "category": "optimization",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "context-mode",
+      "url": "https://github.com/mksglu/context-mode",
+      "category": "optimization",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "serena",
+      "url": "https://github.com/oraios/serena",
+      "category": "source",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "aider",
+      "url": "https://github.com/Aider-AI/aider",
+      "category": "source",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "ccusage",
+      "url": "https://github.com/ccusage/ccusage",
+      "category": "telemetry",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "langgraph",
+      "url": "https://github.com/langchain-ai/langgraph",
+      "category": "orchestration",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "trailofbits",
+      "url": "https://github.com/trailofbits/skills",
+      "category": "security",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "odoo",
+      "url": "https://github.com/odoo/odoo",
+      "category": "odoo",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "pylint-odoo",
+      "url": "https://github.com/OCA/pylint-odoo",
+      "category": "odoo",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "openupgrade",
+      "url": "https://github.com/OCA/OpenUpgrade",
+      "category": "migration",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "oca-template",
+      "url": "https://github.com/OCA/oca-addons-repo-template",
+      "category": "odoo",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "swe-bench",
+      "url": "https://github.com/SWE-bench/SWE-bench",
+      "category": "evaluation",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    },
+    {
+      "id": "promptfoo",
+      "url": "https://github.com/promptfoo/promptfoo",
+      "category": "evaluation",
+      "status": "candidate",
+      "revision": null,
+      "license_review": "pending",
+      "security_review": "pending",
+      "benchmark": "pending"
+    }
+  ]
+}

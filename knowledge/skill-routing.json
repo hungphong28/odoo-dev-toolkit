@@ -1,0 +1,249 @@
+[
+  {
+    "name": "max-task-classification",
+    "group": "engineering",
+    "tags": [
+      "scope",
+      "risk"
+    ]
+  },
+  {
+    "name": "max-brainstorming-specification",
+    "group": "engineering",
+    "tags": [
+      "requirement",
+      "spec"
+    ]
+  },
+  {
+    "name": "max-implementation-planning",
+    "group": "engineering",
+    "tags": [
+      "plan",
+      "implementation"
+    ]
+  },
+  {
+    "name": "max-tdd",
+    "group": "engineering",
+    "tags": [
+      "test",
+      "implementation"
+    ]
+  },
+  {
+    "name": "max-systematic-debugging",
+    "group": "engineering",
+    "tags": [
+      "bug",
+      "error"
+    ]
+  },
+  {
+    "name": "max-evidence-verification",
+    "group": "engineering",
+    "tags": [
+      "evidence",
+      "qa"
+    ]
+  },
+  {
+    "name": "max-odoo-source",
+    "group": "odoo",
+    "tags": [
+      "odoo",
+      "model",
+      "view"
+    ]
+  },
+  {
+    "name": "max-version-intelligence",
+    "group": "odoo",
+    "tags": [
+      "version",
+      "migration"
+    ]
+  },
+  {
+    "name": "max-orm-model-design",
+    "group": "odoo",
+    "tags": [
+      "model",
+      "field",
+      "orm"
+    ]
+  },
+  {
+    "name": "max-view-ui-ux",
+    "group": "odoo",
+    "tags": [
+      "view",
+      "ui",
+      "xml"
+    ]
+  },
+  {
+    "name": "max-owl-frontend",
+    "group": "odoo",
+    "tags": [
+      "owl",
+      "js",
+      "frontend"
+    ]
+  },
+  {
+    "name": "max-security-multi-company",
+    "group": "odoo",
+    "tags": [
+      "security",
+      "company",
+      "acl"
+    ]
+  },
+  {
+    "name": "max-integration-queue-job",
+    "group": "odoo",
+    "tags": [
+      "api",
+      "queue",
+      "integration"
+    ]
+  },
+  {
+    "name": "max-performance-optimization",
+    "group": "odoo",
+    "tags": [
+      "performance",
+      "sql"
+    ]
+  },
+  {
+    "name": "max-migration-upgrade",
+    "group": "odoo",
+    "tags": [
+      "migration",
+      "upgrade"
+    ]
+  },
+  {
+    "name": "max-native-feature-discovery",
+    "group": "odoo",
+    "tags": [
+      "odoo",
+      "native"
+    ]
+  },
+  {
+    "name": "max-context-handoff",
+    "group": "context",
+    "tags": [
+      "handoff",
+      "context"
+    ]
+  },
+  {
+    "name": "max-token-discipline",
+    "group": "context",
+    "tags": [
+      "context",
+      "token"
+    ]
+  },
+  {
+    "name": "max-provider-routing",
+    "group": "context",
+    "tags": [
+      "provider",
+      "ai"
+    ]
+  },
+  {
+    "name": "max-quota-failover",
+    "group": "context",
+    "tags": [
+      "quota",
+      "provider"
+    ]
+  },
+  {
+    "name": "max-task-recovery",
+    "group": "context",
+    "tags": [
+      "recovery",
+      "handoff"
+    ]
+  },
+  {
+    "name": "max-specification-review",
+    "group": "qa",
+    "tags": [
+      "spec",
+      "review"
+    ]
+  },
+  {
+    "name": "max-code-quality-review",
+    "group": "qa",
+    "tags": [
+      "code",
+      "review"
+    ]
+  },
+  {
+    "name": "max-security-review",
+    "group": "qa",
+    "tags": [
+      "security",
+      "review"
+    ]
+  },
+  {
+    "name": "max-automated-qa",
+    "group": "qa",
+    "tags": [
+      "qa",
+      "test"
+    ]
+  },
+  {
+    "name": "max-browser-qa-uat",
+    "group": "qa",
+    "tags": [
+      "browser",
+      "ui",
+      "uat"
+    ]
+  },
+  {
+    "name": "max-security-approval",
+    "group": "release",
+    "tags": [
+      "approval",
+      "security"
+    ]
+  },
+  {
+    "name": "max-vietnamese-pr",
+    "group": "release",
+    "tags": [
+      "pr",
+      "release"
+    ]
+  },
+  {
+    "name": "max-deployment-rollback",
+    "group": "release",
+    "tags": [
+      "deploy",
+      "release"
+    ]
+  },
+  {
+    "name": "max-reporting-traceability",
+    "group": "release",
+    "tags": [
+      "report",
+      "evidence"
+    ]
+  }
+]

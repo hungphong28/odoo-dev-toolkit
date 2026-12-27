@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+export PYTHONDONTWRITEBYTECODE=1
 set -Eeuo pipefail
 umask 077
 export LC_ALL=C
@@ -31,8 +32,8 @@ if [[ $MODE == --prepare && ! -e $R/node_modules && ! -e $R/browsers ]]; then
  trap 'rm -rf -- "$tmp"' EXIT
  chown "$U:$(id -gn "$U")" "$tmp"
  install -o "$U" -m 0600 "$PKG/package.json" "$PKG/package-lock.json" "$tmp/"
- runuser -u "$U" -- env -i PATH=/usr/bin:/bin HOME="$R/home" PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --prefix "$tmp" --ignore-scripts --no-audit --no-fund
- runuser -u "$U" -- env -i PATH=/usr/bin:/bin HOME="$R/home" PLAYWRIGHT_BROWSERS_PATH="$tmp/browsers" "$tmp/node_modules/.bin/playwright" install chromium --only-shell
+ runuser -u "$U" -- env -i PATH=/opt/max-ai-runtime-v050/node/bin:/usr/bin:/bin HOME="$R/home" PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --prefix "$tmp" --ignore-scripts --no-audit --no-fund
+ runuser -u "$U" -- env -i PATH=/opt/max-ai-runtime-v050/node/bin:/usr/bin:/bin HOME="$R/home" PLAYWRIGHT_BROWSERS_PATH="$tmp/browsers" "$tmp/node_modules/.bin/playwright" install chromium --only-shell
  cmp "$PKG/package.json" "$tmp/package.json"; cmp "$PKG/package-lock.json" "$tmp/package-lock.json"
  # The QA user must not be able to modify shared executable code.
  chown -Rh root:root "$tmp/node_modules" "$tmp/browsers"
