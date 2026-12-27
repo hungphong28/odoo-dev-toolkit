@@ -13,12 +13,7 @@ from source_graph import context, readonly, engine_revision
 MAX_SOURCE_BYTES = 8 * 1024 * 1024
 MAX_LOG_BYTES = 32 * 1024 * 1024
 
-IMPORTANT = re.compile(
-    r"error|fail|traceback|exception|warning|"
-    r"critical|denied|fatal|assertion|"
-    r"stop_on_fail|pass\b",
-    re.IGNORECASE,
-)
+from output_guard import clean_lines, priority
 
 
 def encoded(value):
@@ -217,27 +212,7 @@ def summarize_log(path, exit_code, max_bytes=8000):
 
     data = read_regular(path, MAX_LOG_BYTES)
 
-    lines = data.decode(
-        "utf-8", errors="replace"
-    ).splitlines()
-
-    selected = set()
-
-    for i, line in enumerate(lines):
-        if IMPORTANT.search(line):
-            selected.update(
-                range(
-                    max(0, i - 2),
-                    min(len(lines), i + 5),
-                )
-            )
-
-    selected.update(range(min(5, len(lines))))
-
-    selected.update(
-        range(max(0, len(lines) - 10), len(lines))
-    )
-
+    lines = list(clean_lines(data.decode("utf-8", errors="replace")))
     result = {
         "raw_sha256": sha256(data),
         "raw_bytes": len(data),
@@ -249,17 +224,19 @@ def summarize_log(path, exit_code, max_bytes=8000):
         "records": [],
     }
 
-    for i in sorted(selected):
-        result["records"].append({
-            "line": i + 1,
-            "text": lines[i],
-        })
-
+    for i in priority(lines):
+        result["records"].append({"line": i + 1, "text": lines[i]})
         if len(encoded(result)) > max_bytes - 64:
             result["records"].pop()
+            # A single oversized line must not starve later diagnostics.
+            if not result["records"]:
+                room = max(64, (max_bytes - 512) // 4)
+                result["records"].append({"line": i + 1, "text": lines[i][:room] + " [CLIPPED]"})
+                if len(encoded(result)) > max_bytes - 64:
+                    result["records"].pop()
             result["truncated"] = True
             break
-
+    result["records"].sort(key=lambda row: row["line"])
     result["omitted_lines"] = (
         len(lines) - len(result["records"])
     )

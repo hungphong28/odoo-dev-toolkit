@@ -74,6 +74,38 @@ def files_for(addon):
 def extra_python(text):
     tree = ast.parse(text)
 
+    class Relations(ast.NodeVisitor):
+        def __init__(self):
+            self.stack = []
+            self.rows = []
+        def visit_FunctionDef(self, node):
+            self.stack.append(node.name)
+            self.generic_visit(node)
+            self.stack.pop()
+        visit_AsyncFunctionDef = visit_FunctionDef
+        visit_ClassDef = visit_FunctionDef
+        def add(self, kind, name, node):
+            self.rows.append((kind, name, node.lineno,
+                              {"caller": ".".join(self.stack) or "<module>", "static": True}))
+        def visit_Import(self, node):
+            for alias in node.names:
+                self.add("python_import_candidate", alias.name, node)
+        def visit_ImportFrom(self, node):
+            for alias in node.names:
+                self.add("python_import_candidate", "."*node.level + (node.module or "") + "." + alias.name, node)
+        def visit_Call(self, node):
+            target = node.func
+            parts = []
+            while isinstance(target, ast.Attribute):
+                parts.append(target.attr)
+                target = target.value
+            if isinstance(target, ast.Name):
+                self.add("python_call_candidate", ".".join([target.id]+parts[::-1]), node)
+            self.generic_visit(node)
+    visitor = Relations()
+    visitor.visit(tree)
+    yield from visitor.rows
+
     for node in ast.walk(tree):
         if not isinstance(
             node, (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -540,7 +572,8 @@ def context(database, query, max_bytes=12000):
                 symbols.name,
                 symbols.line
             FROM symbols JOIN files USING(path)
-            WHERE instr(lower(symbols.name), lower(?)) > 0
+            WHERE symbols.kind NOT IN ('python_call_candidate','python_import_candidate')
+              AND instr(lower(symbols.name), lower(?)) > 0
             ORDER BY
                 CASE WHEN symbols.name=? THEN 0 ELSE 1 END,
                 files.path, symbols.line
@@ -582,6 +615,31 @@ def context(database, query, max_bytes=12000):
         db.close()
 
 
+def relations(database, query, max_bytes=12000):
+    """Bounded static candidates, not resolved runtime calls."""
+    if not isinstance(query,str) or not query.strip() or len(query)>240 or not 256<=max_bytes<=200000:
+        raise ValueError("Invalid relation query")
+    db=readonly(database)
+    result={"query":query,"static_only":True,"resolved":False,"truncated":False,"records":[]}
+    def size():
+        return len(json.dumps(result,ensure_ascii=False,separators=(",",":")).encode())
+    try:
+        if size()>max_bytes: raise ValueError("Query exceeds budget")
+        rows=db.execute("""SELECT files.path, files.sha256, symbols.kind, symbols.name, symbols.line, symbols.metadata
+            FROM symbols JOIN files USING(path)
+            WHERE symbols.kind IN ('python_call_candidate','python_import_candidate')
+              AND (instr(lower(symbols.name),lower(?))>0 OR instr(lower(json_extract(symbols.metadata,'$.caller')),lower(?))>0)
+            ORDER BY files.path,symbols.line,symbols.name LIMIT 201""",(query,query))
+        for row in rows:
+            item=dict(row)
+            item["caller"]=json.loads(item.pop("metadata"))["caller"]
+            result["records"].append(item)
+            if len(result["records"])>200 or size()>max_bytes:
+                result["records"].pop();result["truncated"]=True;break
+        return result
+    finally: db.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(
@@ -603,12 +661,19 @@ def main():
         "--max-bytes", type=int, default=12000
     )
 
+    rel = commands.add_parser("relations")
+    rel.add_argument("database")
+    rel.add_argument("query")
+    rel.add_argument("--max-bytes",type=int,default=12000)
+
     args = parser.parse_args()
 
     if args.command == "refresh":
         result = refresh(args.source, args.database)
     elif args.command == "impact":
         result = impact(args.database, args.addon)
+    elif args.command == "relations":
+        result = relations(args.database,args.query,args.max_bytes)
     else:
         result = context(
             args.database, args.query, args.max_bytes

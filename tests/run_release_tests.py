@@ -84,6 +84,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--report', required=True, type=Path)
     p.add_argument('--resume', action='store_true')
+    p.add_argument('--verbose', action='store_true', help='Show one row per group instead of summary only')
     p.add_argument('--timeout', type=int, default=180)
     a = p.parse_args()
     report = a.report.resolve()
@@ -121,7 +122,9 @@ def run(a, report):
         logpath = logs / (f.name+'.log')
         prior = old.pop(f.name, None)
         if prior and logpath.is_file() and digest(logpath.read_bytes()) == prior.get('log_sha256'):
-            rows.append(dict(prior, reused=True)); save('RUNNING'); print(json.dumps(rows[-1]),flush=True); continue
+            rows.append(dict(prior, reused=True)); save('RUNNING')
+            if getattr(a,'verbose',False): print(json.dumps(rows[-1]),flush=True)
+            continue
         unit = False
         if f.suffix == '.py':
             tree = ast.parse(f.read_text())
@@ -141,10 +144,12 @@ def run(a, report):
         except OSError as e:
             log = str(e).encode(); row = dict(file=f.name,status='BLOCKED',reason=type(e).__name__)
         atomic(logpath,log); row['log_sha256']=digest(log); row['reused']=False
-        rows.append(row); save('RUNNING'); print(json.dumps(row),flush=True)
+        rows.append(row); save('RUNNING')
+        if getattr(a,'verbose',False) or row['status']!='PASS': print(json.dumps(row),flush=True)
         if row['status'] != 'PASS': break
     ok = bool(files) and len(rows)==len(files) and all(r['status']=='PASS' for r in rows) and not missing and dependency_preflight(files)==(evidence, []) and fingerprint(evidence)==key
     save('PASS' if ok else 'BLOCKED')
+    print(json.dumps(dict(status='PASS' if ok else 'BLOCKED', groups=len(rows), expected=len(files), reported_tests=sum(r.get('tests') or 0 for r in rows), reused_groups=sum(bool(r.get('reused')) for r in rows), report=str(report))),flush=True)
     return 0 if ok else 1
 
 if __name__ == '__main__': sys.exit(main())

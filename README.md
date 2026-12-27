@@ -140,3 +140,10 @@ repository permissions. Do not overwrite existing GitHub identity or credentials
 
 The shared runtime uses Playwright 1.66.0 / pinned Chromium, a non-root QA
 account and the Chromium sandbox. See [Browser QA](docs/BROWSER_QA.md).
+
+
+### Local context and output optimization
+
+See [Token/context gateway](TOKEN_CONTEXT_GATEWAY.md) for compact command
+evidence, local FTS5 search, static Python relationship candidates and
+on-demand skill loading.
