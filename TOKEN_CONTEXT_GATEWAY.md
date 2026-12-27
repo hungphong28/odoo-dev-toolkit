@@ -59,3 +59,24 @@ must still meet the existing runner's source/dependency checks.
 The gateway does not automatically intercept manually pasted ChatGPT
 terminal output. Adopt the compact record/search workflow at the caller.
 Byte reductions are not measured model token reductions.
+
+## Standard copy boundaries
+Human-facing release QA defaults to:
+```text
+===== COPY OUTPUT TỪ ĐÂY =====
+<compact result / sanitized error / evidence path>
+===== HẾT OUTPUT =====
+```
+The runner emits both boundaries even when argument validation fails. Use
+`--no-markers` for JSON consumers or when an outer script owns the markers.
+For external commands with already compact and reviewed output:
+```bash
+source /path/to/toolkit/lib/terminal_output.sh
+max_copy_run bash compact-qa.sh
+```
+The wrapper preserves the command exit code; it does not sanitize raw output.
+For custom multi-step scripts, use an EXIT trap to print the closing marker
+even on FAIL. Keep raw logs local; never echo credentials or unreviewed data.
+Do not automatically wrap machine-readable JSON APIs or nested invocations.
+Existing scripts need to adopt the helper or standard explicitly; the toolkit
+does not intercept arbitrary terminal sessions.

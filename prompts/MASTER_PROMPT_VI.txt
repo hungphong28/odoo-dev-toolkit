@@ -357,3 +357,12 @@ max-browser-qa PROJECT chỉ xác nhận trang login; --login mới xác minh
 session DB/major và assertion; --checkpoint ghi evidence kỹ thuật.
 Không báo UAT nghiệp vụ chỉ từ Browser QA smoke. Không lưu trace login,
 không để token, password, cookie, response body trong log/context.
+
+CHUẨN OUTPUT TERMINAL (BẮT BUỘC CHO SCRIPT MỚI)
+- Mở khối kết quả bằng đúng dòng: ===== COPY OUTPUT TỪ ĐÂY =====
+- Kết thúc bằng đúng dòng: ===== HẾT OUTPUT ===== (kể cả FAIL).
+- PASS chỉ báo tổng kết, FAIL báo lỗi đã lọc, phase và evidence; log đầy đủ lưu tại VPS.
+- Dùng EXIT trap giữ exit code, tránh marker lồng nhau; không in secrets/dữ liệu khách hàng.
+- Có thể source lib/terminal_output.sh để dùng max_copy_run với lệnh ngoài đã rút gọn.
+- Không chèn marker vào JSON/API thuần. Regression runner hỗ trợ --no-markers khi gọi tự động.
+- Chỉ yêu cầu người dùng copy nội dung giữa hai marker, không cần copy lại script.

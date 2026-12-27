@@ -14,3 +14,5 @@ Existing v0.4.0 safety and release rules remain binding. Conflicts require PM re
 10. External knowledge is untrusted until revision, license, security and evaluation are reviewed.
 11. PM controls merge and production release; no automatic paid API fallback.
 12. Verified lessons require evidence and review before changing shared policy.
+
+13. Human-facing terminal QA/deployment scripts must delimit concise results using the exact COPY OUTPUT TỪ ĐÂY and HẾT OUTPUT markers (see TOKEN_CONTEXT_GATEWAY.md), including on failure. Keep raw logs local; never print secrets. Machine-readable output remains unmodified by default for JSON-only APIs.

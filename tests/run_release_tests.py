@@ -85,6 +85,7 @@ def main():
     p.add_argument('--report', required=True, type=Path)
     p.add_argument('--resume', action='store_true')
     p.add_argument('--verbose', action='store_true', help='Show one row per group instead of summary only')
+    p.add_argument('--no-markers', action='store_true', help='Keep machine-readable output without copy boundaries')
     p.add_argument('--timeout', type=int, default=180)
     a = p.parse_args()
     report = a.report.resolve()
@@ -152,4 +153,12 @@ def run(a, report):
     print(json.dumps(dict(status='PASS' if ok else 'BLOCKED', groups=len(rows), expected=len(files), reported_tests=sum(r.get('tests') or 0 for r in rows), reused_groups=sum(bool(r.get('reused')) for r in rows), report=str(report))),flush=True)
     return 0 if ok else 1
 
-if __name__ == '__main__': sys.exit(main())
+if __name__ == '__main__':
+    marked = '--no-markers' not in sys.argv[1:]
+    if marked:
+        print("===== COPY OUTPUT TỪ ĐÂY =====", flush=True)
+    try:
+        sys.exit(main())
+    finally:
+        if marked:
+            print("===== HẾT OUTPUT =====", flush=True)
