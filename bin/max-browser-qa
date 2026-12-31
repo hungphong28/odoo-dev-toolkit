@@ -56,7 +56,7 @@ def parse_config(cfg):
             require(isinstance(item,dict) and set(item)=={'model','method'},'invalid_read_rpc_entry')
             model,method=item['model'],item['method']
             require(isinstance(model,str) and re.fullmatch(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*',model) and len(model)<=100,'invalid_read_rpc_model')
-            require(isinstance(method,str) and re.fullmatch(r'get_[a-z][a-z0-9_]{0,75}',method),'invalid_read_rpc_method')
+            require(isinstance(method,str) and re.fullmatch(r'(?:get_[a-z][a-z0-9_]{0,75}|search_panel_select_(?:multi_)?range)',method),'invalid_read_rpc_method')
             pair=(model,method);require(pair not in seen,'duplicate_read_rpc');seen.add(pair)
     return cfg
 

@@ -31,6 +31,25 @@ function allowed(origin, req) {
    if(READ.has(params.method))return true;
    // Operator-reviewed project exceptions are exact pairs for this source commit.
    // No wildcard, arbitrary args, extra kwargs, pre-auth calls, or mutation allowance.
+   // Search Panel calls require a reviewed exact pair and verified session.
+   if(['search_panel_select_range','search_panel_select_multi_range'].includes(params.method)){
+    if(req.sessionVerified!==true||!Array.isArray(req.readRpcMethods))return false;
+    if(!req.readRpcMethods.some(x=>x&&x.model===params.model&&x.method===params.method))return false;
+    if(!Array.isArray(params.args)||params.args.length!==1||typeof params.args[0]!=='string'||!/^[a-z_][a-z0-9_]{0,127}$/.test(params.args[0]))return false;
+    const kw=params.kwargs??{};
+    if(!kw||typeof kw!=='object'||Array.isArray(kw))return false;
+    const domains=['search_domain','category_domain','filter_domain','comodel_domain'];
+    const flags=['enable_counters','expand','hierarchize'];
+    const keys=new Set(['context','limit','group_by','group_domain',...domains,...flags]);
+    if(Object.keys(kw).some(k=>!keys.has(k)))return false;
+    if('context' in kw&&(!kw.context||typeof kw.context!=='object'||Array.isArray(kw.context)))return false;
+    if(domains.some(k=>k in kw&&!Array.isArray(kw[k])))return false;
+    if(flags.some(k=>k in kw&&typeof kw[k]!=='boolean'))return false;
+    if('limit' in kw&&kw.limit!==null&&(!Number.isInteger(kw.limit)||kw.limit<0||kw.limit>10000))return false;
+    if('group_by' in kw&&kw.group_by!==false&&kw.group_by!==null&&(typeof kw.group_by!=='string'||!/^[a-z_][a-z0-9_]{0,127}$/.test(kw.group_by)))return false;
+    if('group_domain' in kw&&kw.group_domain!==null&&typeof kw.group_domain!=='object')return false;
+    return true;
+   }
    const kwargs=params.kwargs??{};
    if(req.sessionVerified!==true||!Array.isArray(req.readRpcMethods)||!/^get_[a-z][a-z0-9_]{0,75}$/.test(params.method)||!Array.isArray(params.args)||params.args.length!==0||!kwargs||typeof kwargs!=='object'||Array.isArray(kwargs)||Object.keys(kwargs).some(k=>k!=='context'))return false;
    if('context' in kwargs&&(!kwargs.context||typeof kwargs.context!=='object'||Array.isArray(kwargs.context)))return false;

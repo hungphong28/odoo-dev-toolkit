@@ -29,3 +29,44 @@ test('project-specific external images are omitted locally only',()=>{
  assert(!allowed(o,r));assert.equal(omittedDecoration(r),'image');
  for(const q of [{...r,resourceType:'script'},{...r,method:'POST'},{...r,url:url+'/other'},{...r,imageOmissions:[]},{...r,url:'https://assets.example.invalid.evil.invalid/icons/help.svg'},{...r,origin:'https://assets.example.invalid'}])assert.equal(omittedDecoration(q),null);
 });
+
+test('Search Panel requires exact reviewed pair and verified session',()=>{
+ const model='res.partner';
+ const method='search_panel_select_range';
+ const methods=[{model,method}];
+ const body=(args=['country_id'],kwargs={context:{},search_domain:[],enable_counters:true,limit:200},m=model,f=method)=>
+  JSON.stringify({params:{model:m,method:f,args,kwargs}});
+ const r={...req(`/web/dataset/call_kw/${model}/${method}`,'POST',body()),sessionVerified:true,readRpcMethods:methods};
+ assert(allowed(o,r));
+ assert(allowed(o,{...r,url:o+'/web/dataset/call_kw'}));
+ for(const q of [
+  {...r,sessionVerified:false},
+  {...r,readRpcMethods:[]},
+  {...r,body:body([])},
+  {...r,body:body(['country_id',7])},
+  {...r,body:body(['country_id.name'])},
+  {...r,body:body(['country_id'],{force:true})},
+  {...r,body:body(['country_id'],{search_domain:'invalid'})},
+  {...r,body:body(['country_id'],{enable_counters:'yes'})},
+  {...r,body:body(['country_id'],{limit:-1})},
+  {...r,body:body(['country_id'],{limit:10001})},
+  {...r,body:body(['country_id'],{context:[]})},
+  {...r,body:body(['country_id'],{},'sale.order')},
+  {...r,url:o+'/web/dataset/call_kw/sale.order/'+method},
+  {...r,url:'https://prod.example.invalid/web/dataset/call_kw'},
+  {...r,body:body(['country_id'],{},model,'write')},
+ ])assert(!allowed(o,q));
+});
+
+test('Search Panel multi-range is separately reviewed',()=>{
+ const model='res.partner';
+ const method='search_panel_select_multi_range';
+ const r={
+  ...req(`/web/dataset/call_kw/${model}/${method}`,'POST',
+   JSON.stringify({params:{model,method,args:['category_id'],kwargs:{context:{},group_by:'parent_id',group_domain:{},limit:200}}})),
+  sessionVerified:true,
+  readRpcMethods:[{model,method}]
+ };
+ assert(allowed(o,r));
+ assert(!allowed(o,{...r,readRpcMethods:[{model,method:'search_panel_select_range'}]}));
+});
