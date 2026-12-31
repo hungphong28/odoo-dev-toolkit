@@ -70,7 +70,10 @@ async function execute(){
   stage='session_before_ui';
   const session=await ctx.request.post(new URL('/web/session/get_session_info',origin).href,{data:{jsonrpc:'2.0',method:'call',params:{},id:2},maxRedirects:0,timeout:15000});
   assert.ok(session.ok(),'session_http');verifySession((await session.json()).result,cfg);sessionVerified=true;
-  stage='backend_ui';await open('/odoo');await page.locator('.o_web_client').waitFor({state:'visible'});
+  stage='backend_ui';
+   const backendPath=cfg.backend_path??'/odoo';
+   assert.ok(typeof backendPath==='string'&&/^\/odoo(?:\/action-[1-9][0-9]{0,9})?$/.test(backendPath),'invalid_backend_path');
+   await open(backendPath);await page.locator('.o_web_client').waitFor({state:'visible'});
   stage='read_only_checks';for(const check of cfg.checks||[]){if(check.path)await open(check.path);const el=page.locator(check.selector);await el.waitFor({state:'visible'});if(check.text!==undefined){await el.filter({hasText:check.text}).waitFor({state:'visible'});assert.ok((await el.innerText()).includes(check.text),'expected_text');}}
   stage='session_after_ui';const after=await page.evaluate(async()=>{const r=await fetch('/web/session/get_session_info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',method:'call',params:{},id:3})});return (await r.json()).result;});verifySession(after,cfg);
  }
