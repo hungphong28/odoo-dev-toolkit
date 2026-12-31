@@ -239,6 +239,93 @@ def verify(root=ROOT, manifest=MANIFEST):
     return len(actual)
 
 
+
+def prepare_staged_runtime(staging, destination):
+    """Verify immutable staged files and normalize installation metadata."""
+    staging = Path(staging)
+    destination = Path(destination)
+
+    require(
+        staging.parent == destination
+        and staging.name.startswith(".provision."),
+        "INVALID_BROWSER_STAGING_ROOT",
+    )
+
+    verify(staging)
+
+    entries = inventory(staging)
+    portable_entries(entries, staging)
+
+    keys = [
+        key for key in entries
+        if key.startswith("browsers/.links/")
+    ]
+
+    require(
+        len(keys) == 1,
+        "BROWSER_LINK_METADATA_COUNT_INVALID",
+    )
+
+    path = staging / keys[0]
+    target = str(
+        destination / "node_modules/playwright-core"
+    ).encode()
+
+    name = hashlib.sha1(target).hexdigest()
+    new_path = path.parent / name
+
+    if new_path != path:
+        require(
+            not new_path.exists()
+            and not new_path.is_symlink(),
+            "BROWSER_LINK_METADATA_COLLISION",
+        )
+
+    fd = os.open(
+        path,
+        os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+    )
+
+    with os.fdopen(fd, "wb") as f:
+        st = os.fstat(f.fileno())
+
+        require(
+            stat.S_ISREG(st.st_mode)
+            and st.st_uid == 0
+            and st.st_gid == 0
+            and st.st_nlink == 1
+            and stat.S_IMODE(st.st_mode) == 0o644,
+            "BROWSER_LINK_METADATA_UNSAFE",
+        )
+
+        f.seek(0)
+        f.write(target)
+        f.truncate()
+        f.flush()
+        os.fsync(f.fileno())
+
+    if new_path != path:
+        path.rename(new_path)
+
+    actual = inventory(staging)
+    raw = MANIFEST.read_bytes()
+
+    require(
+        hashlib.sha256(raw).hexdigest()
+        == MANIFEST_SHA256,
+        "BROWSER_MANIFEST_HASH_MISMATCH",
+    )
+
+    expected = json.loads(raw)["entries"]
+
+    compare(
+        portable_entries(expected),
+        portable_entries(actual),
+    )
+
+    return len(actual)
+
+
 def main():
     parser = argparse.ArgumentParser()
 
@@ -246,7 +333,26 @@ def main():
         "--inventory", action="store_true"
     )
 
+    parser.add_argument(
+        "--prepare-staging",
+        type=Path,
+    )
+
     args = parser.parse_args()
+
+    if args.prepare_staging is not None:
+        count = prepare_staged_runtime(
+            args.prepare_staging, ROOT
+        )
+
+        print(json.dumps({
+            "status": "BROWSER_STAGING_PASS",
+            "entries": count,
+            "execution_authorized": False,
+        }, sort_keys=True))
+
+        return
+
 
     if args.inventory:
         print(json.dumps({
