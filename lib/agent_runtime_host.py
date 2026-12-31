@@ -74,7 +74,9 @@ def install(artifact, expected):
         HOME.chmod(0o700)
     identity()
     ROOT.parent.mkdir(mode=0o755,exist_ok=True); secure_dir(ROOT.parent)
+    ROOT.parent.chmod(0o711)
     ROOT.mkdir(mode=0o755,exist_ok=True); secure_dir(ROOT)
+    ROOT.chmod(0o711)
     if AGY.exists() or AGY.is_symlink() or PROFILE.exists() or PROFILE.is_symlink():
         _,p=profile()
         require(p["sha256"]==expected,"RUNTIME_ALREADY_INSTALLED_DIFFERENT_ARTIFACT")

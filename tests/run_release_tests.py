@@ -80,8 +80,17 @@ def atomic(path, data):
     finally:
         if os.path.exists(name): os.unlink(name)
 
+def scope_names(scope):
+    if scope == 'release':
+        return None
+    return {
+        'installation': {'test_versioned_install.py', 'test_provision_install.py', 'test_universal_bootstrap.py', 'test_universal_provision.py', 'test_bootstrap_clean_host_contract.py', 'test_node_bootstrap_guard.py', 'test_distribution_hardening.py', 'test_browser_runtime_integrity.py'},
+        'project': {'test_source_graph.py', 'test_acl_compatibility.py', 'test_context_e2e.sh', 'test_context_bootstrap.sh', 'test_context_registry.py', 'test_context_operations.py', 'test_context_lifecycle.py', 'test_p2_integration.py'},
+    }[scope]
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--scope', choices=['release','installation','project'], default='release')
     p.add_argument('--report', required=True, type=Path)
     p.add_argument('--resume', action='store_true')
     p.add_argument('--verbose', action='store_true', help='Show one row per group instead of summary only')
@@ -99,8 +108,11 @@ def main():
 def run(a, report):
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, [ROOT/'lib', ROOT/'tests'])), PYTHONDONTWRITEBYTECODE='1')
     files = [f for f in sorted((ROOT/'tests').glob('test_*')) if f.name != 'test_all_release.sh' and f.suffix in ('.py','.sh','.cjs')]
+    scope = getattr(a, 'scope', 'release')
+    selected = scope_names(scope)
+    if selected is not None: files = [f for f in files if f.name in selected]
     evidence, blockers = dependency_preflight(files)
-    key = fingerprint(evidence)
+    key = digest((scope + fingerprint(evidence)).encode())
     old = {}
     if report.exists():
         if not a.resume: raise SystemExit('report exists; use --resume or new path')
@@ -112,10 +124,14 @@ def run(a, report):
     logs = report.parent / (report.name+'.logs')
     logs.mkdir(mode=0o700, exist_ok=True)
     files = [f for f in sorted((ROOT/'tests').glob('test_*')) if f.name != 'test_all_release.sh' and f.suffix in ('.py','.sh','.cjs')]
+    scope = getattr(a, 'scope', 'release')
+    selected = scope_names(scope)
+    if selected is not None: files = [f for f in files if f.name in selected]
     missing = ['test_secure_context_bundle.py'] if not (ROOT/'tests/test_secure_context_bundle.py').is_file() else []
+    if selected is not None: missing += sorted(selected - {f.name for f in files})
     rows = []
     def save(status):
-        atomic(report, json.dumps(dict(status=status, fingerprint=key, missing=missing, dependency_blockers=blockers, evidence_fingerprint=digest(json.dumps(evidence,sort_keys=True).encode()), expected=len(files), results=rows, pending_reuse=list(old.values())), indent=2).encode())
+        atomic(report, json.dumps(dict(status=status, scope=scope, release_authorized=False, fingerprint=key, missing=missing, dependency_blockers=blockers, evidence_fingerprint=digest(json.dumps(evidence,sort_keys=True).encode()), expected=len(files), results=rows, pending_reuse=list(old.values())), indent=2).encode())
     if blockers or missing:
         save('BLOCKED'); print(json.dumps(dict(status='BLOCKED', dependency_blockers=blockers, missing=missing)),flush=True); return 1
     save('RUNNING')
@@ -148,9 +164,9 @@ def run(a, report):
         rows.append(row); save('RUNNING')
         if getattr(a,'verbose',False) or row['status']!='PASS': print(json.dumps(row),flush=True)
         if row['status'] != 'PASS': break
-    ok = bool(files) and len(rows)==len(files) and all(r['status']=='PASS' for r in rows) and not missing and dependency_preflight(files)==(evidence, []) and fingerprint(evidence)==key
-    save('PASS' if ok else 'BLOCKED')
-    print(json.dumps(dict(status='PASS' if ok else 'BLOCKED', groups=len(rows), expected=len(files), reported_tests=sum(r.get('tests') or 0 for r in rows), reused_groups=sum(bool(r.get('reused')) for r in rows), report=str(report))),flush=True)
+    ok = bool(files) and len(rows)==len(files) and all(r['status']=='PASS' for r in rows) and not missing and dependency_preflight(files)==(evidence, []) and digest((scope + fingerprint(evidence)).encode())==key
+    save('PASS' if ok else 'FAIL' if any(r['status']=='FAIL' for r in rows) else 'BLOCKED')
+    print(json.dumps(dict(status='PASS' if ok else 'FAIL' if any(r['status']=='FAIL' for r in rows) else 'BLOCKED', scope=scope, release_authorized=False, groups=len(rows), expected=len(files), reported_tests=sum(r.get('tests') or 0 for r in rows), reused_groups=sum(bool(r.get('reused')) for r in rows), report=str(report))),flush=True)
     return 0 if ok else 1
 
 if __name__ == '__main__':

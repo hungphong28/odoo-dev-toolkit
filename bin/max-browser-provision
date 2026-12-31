@@ -9,9 +9,30 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PKG="$HERE/../lib/max-odoo-toolkit/browser"
 [[ -f "$PKG/package-lock.json" ]] || PKG="$HERE/../browser"
 MODE=${1:---check}
+if [[ $MODE == --help || $MODE == -h ]]; then
+ cat <<'HELP'
+MAX Browser Runtime Provision
+
+Usage:
+  max-browser-provision --check
+  max-browser-provision --prepare
+  max-browser-provision --install-deps
+
+--check         Verify installed runtime.
+--prepare       Prepare pinned browser runtime.
+--install-deps  Explicit host maintenance action.
+HELP
+ exit 0
+fi
+[[ $# -le 1 ]] || exit 2
+export PATH=/opt/max-ai-runtime-v050/node/bin:/usr/sbin:/usr/bin:/sbin:/bin
 [[ $EUID == 0 ]] || { echo ROOT_REQUIRED; exit 1; }
 [[ $MODE == --check || $MODE == --prepare || $MODE == --install-deps ]] || exit 2
 command -v node npm runuser flock >/dev/null
+[[ $(command -v node) == /opt/max-ai-runtime-v050/node/bin/node ]]
+[[ $(command -v npm) == /opt/max-ai-runtime-v050/node/bin/npm ]]
+/usr/bin/python3 -I -B "$HERE/../lib/node_manifest_verify.py" \
+ /opt/max-ai-runtime-v050/node >/dev/null
 node -e 'if(+process.versions.node.split(".")[0]<20)process.exit(1)'
 # Never replace an existing runtime or user configuration.
 if [[ ! -e $R ]]; then
@@ -41,6 +62,15 @@ if [[ $MODE == --prepare && ! -e $R/node_modules && ! -e $R/browsers ]]; then
  install -m 0644 "$PKG/package.json" "$PKG/package-lock.json" "$R/"
  mv -T "$tmp/node_modules" "$R/node_modules";mv -T "$tmp/browsers" "$R/browsers"
 fi
+# Verify identity on every invocation, not only clean install.
+[[ $(id -u "$U") != 0 ]]
+for g in $(id -nG "$U"); do
+ case $g in root|sudo|docker|adm|lxd|disk) exit 1;; esac
+done
+[[ -d $R/home && ! -L $R/home && $(stat -c '%u:%a' "$R/home") == "$(id -u "$U"):700" ]]
+# Verify executable trees before loading installed browser code.
+ /usr/bin/python3 -I -B "$HERE/../lib/browser_runtime_integrity.py" >/dev/null
+ echo 'BROWSER_RUNTIME_INTEGRITY=PASS'
 cmp "$PKG/package-lock.json" "$R/package-lock.json"
 for tree in "$R/node_modules" "$R/browsers"; do
  [[ -d $tree && ! -L $tree ]]
@@ -58,7 +88,8 @@ if grep 'not found' <<<"$LDDS"; then
  fi
  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
  # Explicit maintenance action only; do not run apt upgrade/autoremove.
- "$R/node_modules/.bin/playwright" install-deps chromium
+ echo 'APT_GUARD_REQUIRED'
+ exit 1
  LDDS=$(ldd "$CHROME"); ! grep 'not found' <<<"$LDDS"
 fi
 # ldd cannot detect missing font configuration or fallback fonts.
