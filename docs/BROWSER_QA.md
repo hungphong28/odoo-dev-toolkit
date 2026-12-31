@@ -22,6 +22,12 @@ The exact Chromium executable receives an AppArmor userns profile if required.
 No global AppArmor/sysctl changes, no root browser, no --no-sandbox. Existing
 runtime files are reused; conflicting versions or profiles block rather than
 being overwritten. For an existing runtime run `max-browser-provision --check`.
+The provision check also requires readable Fontconfig configuration and a fallback
+font for the QA identity. On minimal Ubuntu/Debian VPSs, review and install
+`fontconfig fonts-liberation fonts-dejavu-core` in an approved maintenance window
+if the font check blocks. Missing fonts can crash Chromium even when shared
+libraries resolve. Do not disable the sandbox to fix font failures.
+
 Run `max-browser-qa --synthetic` to verify actual sandboxed launch, loopback hidden login form, session RPC authentication, DB/version assertions, UI interaction, screenshot, trace, network and CDP.
 
 ## DEV project target
@@ -95,3 +101,17 @@ commit after changes; a method name is not proof that a method is read-only.
 This is a project-local operator attestation, not a replacement for ACLs or
 server-side transaction isolation. Do not approve automatic guide-progress
 updates, creates, actions or other mutations as read exceptions.
+
+## Project-specific external image omissions
+
+The private root-owned project `browser.json` may contain an optional
+`image_omissions` list (maximum 32 unique exact HTTPS origin/path strings).
+Example: `"image_omissions":["https://assets.example.invalid/icons/help.svg"]`.
+No query, fragment, credentials, wildcard, same-origin URL or encoded path
+separator/traversal is accepted. Query strings on matching browser requests are
+ignored only when matching an approved local omission, never to allow network
+access. Matching GET image requests are fulfilled with a transparent local SVG;
+other resource types, unlisted URLs and methods remain blocked. Image omissions
+are counted separately; this is not a visual UAT. Same-origin GET/HEAD on known
+Odoo image routes supports narrowly allowed encoded filename spaces, parentheses
+and commas. All other route and RPC policies are unchanged.

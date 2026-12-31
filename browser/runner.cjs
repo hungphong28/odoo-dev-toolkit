@@ -30,7 +30,7 @@ async function fakeServer(){
  }); server.listen(0,'127.0.0.1'); await once(server,'listening');return server;
 }
 async function execute(){
- let server,browser,ctx; let stage='start'; const counters={console_errors:0,page_errors:0,http_errors:0,network_failures:0,rpc_errors:0,blocked_requests:0}; const jobs=[]; const blocked=[]; let loginAllowed=false,sessionVerified=false; const omitted={stylesheet:0,map:0};
+ let server,browser,ctx; let stage='start'; const counters={console_errors:0,page_errors:0,http_errors:0,network_failures:0,rpc_errors:0,blocked_requests:0}; const jobs=[]; const blocked=[]; let loginAllowed=false,sessionVerified=false; const omitted={stylesheet:0,map:0,image:0};
  try {
  if(cfg.synthetic){server=await fakeServer();Object.assign(cfg,{url:`http://127.0.0.1:${server.address().port}`,database:'qa_demo',odoo_version:18,login:'demo',password:'synthetic',read_rpc_methods:[{model:'qa.demo',method:'get_status'}],checks:[{selector:'h1',text:'QA demo'},{selector:'#rpc-status',text:'Ready'}]});}
  const origin=new URL(cfg.url).origin;
@@ -41,7 +41,8 @@ async function execute(){
  await ctx.route('**/*',r=>{
   const q=r.request(); if(allowed(origin,{url:q.url(),method:q.method(),body:q.postData(),loginAllowed,sessionVerified,readRpcMethods:cfg.read_rpc_methods||[]}))return r.continue();
   // Explicit optional resources are fulfilled locally, not passed to external hosts.
-  const optional=omittedDecoration({url:q.url(),method:q.method(),resourceType:q.resourceType()});
+  const optional=omittedDecoration({url:q.url(),method:q.method(),resourceType:q.resourceType(),origin,imageOmissions:cfg.imageOmissions||[]});
+  if(optional==='image'){omitted.image++;return r.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'});}
   if(optional==='stylesheet'){omitted.stylesheet++;return r.fulfill({status:200,contentType:'text/css',body:'/* Outside QA scope */'});}
   if(optional==='map'&&q.frame().parentFrame()){omitted.map++;return r.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>External map excluded from QA</title>'});}
   counters.blocked_requests++;

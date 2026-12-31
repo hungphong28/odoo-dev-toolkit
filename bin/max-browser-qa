@@ -21,7 +21,7 @@ def secure(path, kind=None):
     if kind=='dir': require(path.is_dir(),'directory_required')
     return path
 def parse_config(cfg):
-    require(isinstance(cfg,dict) and set(cfg)<= {'environment','url','database','odoo_version','checks','read_rpc'},'invalid_config_keys')
+    require(isinstance(cfg,dict) and set(cfg)<= {'environment','url','database','odoo_version','checks','read_rpc','image_omissions'},'invalid_config_keys')
     require(cfg.get('environment')=='dev','dev_only')
     url=cfg.get('url'); require(isinstance(url,str) and not re.search(r'[\s\\]',url),'invalid_url'); u=urlsplit(url)
     require(u.scheme=='https' and u.hostname and not u.username and not u.password and u.path in ('','/') and not u.query and not u.fragment,'https_origin_required')
@@ -33,6 +33,17 @@ def parse_config(cfg):
         if 'path' in c:
             p=c['path']; require(isinstance(p,str) and len(p)<=500 and re.fullmatch(r'/(?:odoo|web)(?:[/?#][^\s\\]*)?',p) and not '..' in p and not re.search(r'(?i)%2f|%5c|%2e',p),'invalid_check_path')
         if 'text' in c: require(isinstance(c['text'],str) and len(c['text'])<=300,'invalid_expected_text')
+    images=cfg.get('image_omissions',[])
+    require(isinstance(images,list) and len(images)<=32,'invalid_image_omissions')
+    seen_images=set()
+    for image in images:
+        require(isinstance(image,str) and len(image)<=500 and not re.search(r'[\s\\?#]',image),'invalid_image_omission')
+        target=urlsplit(image)
+        require(target.scheme=='https' and target.hostname and not target.username and not target.password and not target.query and not target.fragment,'invalid_image_omission')
+        require(re.fullmatch(r'[a-z0-9.-]+',target.hostname) and target.netloc==(target.hostname if target.port is None else f'{target.hostname}:{target.port}') and target.port!=443,'invalid_image_omission_origin')
+        require((target.hostname,target.port or 443)!=(u.hostname,u.port or 443),'image_omission_must_be_external')
+        require(target.path.startswith('/') and target.path!='/' and not re.search(r'(?i)%2f|%5c|%2e|%(?![0-9a-f]{2})',target.path) and not any(part in ('.','..') for part in target.path.split('/')) and re.fullmatch(r"/[A-Za-z0-9._~!$&'()+,;=:@/%-]+",target.path),'invalid_image_omission_path')
+        require(image not in seen_images,'duplicate_image_omission');seen_images.add(image)
     rpc=cfg.get('read_rpc')
     if rpc is not None:
         require(isinstance(rpc,dict) and set(rpc)=={'source_commit','methods'},'invalid_read_rpc')
@@ -102,7 +113,7 @@ def run(a):
         d=secure(ROOT/'config'/a.project,'dir'); cfg=parse_config(json.loads(secure(d/'browser.json','file').read_text()));cfg=dict(cfg)
         repo=secure(d/'repo','file').read_text().strip();require(os.path.isabs(repo),'repo_absolute')
         commit=cmd('git','-C',repo,'rev-parse','HEAD');require(not cmd('git','-C',repo,'status','--porcelain'),'dirty_source')
-        cfg['read_rpc_methods']=verify_read_rpc(cfg,commit);cfg.pop('read_rpc',None)
+        cfg['read_rpc_methods']=verify_read_rpc(cfg,commit);cfg.pop('read_rpc',None);cfg['imageOmissions']=cfg.pop('image_omissions',[])
         cfg['authenticated']=a.login;cfg['screenshot']=a.screenshot
     lockfd=os.open(RUNTIME/'.browser.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
     try:

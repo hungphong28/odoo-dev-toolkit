@@ -61,6 +61,15 @@ if grep 'not found' <<<"$LDDS"; then
  "$R/node_modules/.bin/playwright" install-deps chromium
  LDDS=$(ldd "$CHROME"); ! grep 'not found' <<<"$LDDS"
 fi
+# ldd cannot detect missing font configuration or fallback fonts.
+if ! command -v fc-match >/dev/null || ! runuser -u "$U" -- test -r /etc/fonts/fonts.conf ||
+   ! FONT=$(runuser -u "$U" -- env -i PATH=/usr/bin:/bin HOME="$R/home" fc-match -f '%{file}' sans-serif 2>/dev/null) ||
+   [[ -z $FONT ]] || ! runuser -u "$U" -- test -r "$FONT"; then
+ echo 'BROWSER_FONTCONFIG=PENDING'
+ echo 'Review fontconfig and fallback fonts (Ubuntu/Debian: fontconfig fonts-liberation fonts-dejavu-core); install only in approved maintenance.'
+ exit 1
+fi
+echo 'BROWSER_FONTCONFIG=PASS'
 if [[ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns && $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns) == 1 ]]; then
  profile=/etc/apparmor.d/max-browser-qa-chromium
  if [[ $MODE != --check ]]; then

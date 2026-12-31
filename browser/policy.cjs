@@ -5,7 +5,11 @@ function allowed(origin, req) {
  let u; try { u=new URL(req.url); } catch {return false;}
  if(u.origin!==origin || u.username || u.password) return false;
  const p=u.pathname; const method=req.method;
- if(/%[0-9a-f]{2}/i.test(p)) return false;
+ if(/%[0-9a-f]{2}/i.test(p)) {
+  // Known Odoo image routes; encoded display filename characters only.
+  return (method==='GET'||method==='HEAD')
+    && /^\/web\/image\/(?:website\/[1-9]\d*\/logo|[1-9]\d*-[a-f0-9]{6,64})\/(?:[a-z0-9_.-]|%20|%2c|%28|%29)+$/i.test(p);
+ }
  // Block known state-changing public routes, including via GET.
  if(/^\/(?:web\/database|web\/session\/(?:logout|destroy)|web\/dataset\/call_button|web\/action\/run|web\/export|report\/download|payment|shop|mail\/unsubscribe|auth_signup)(?:\/|$)/.test(p)) return false;
  if(method==='GET' || method==='HEAD') {
@@ -45,6 +49,10 @@ function verifySession(info, expected) {
 function omittedDecoration(req) {
  let u; try {u=new URL(req.url);} catch {return null;}
  if(req.method!=='GET'||u.username||u.password)return null;
+ // Exact project-approved image paths are fulfilled locally; never fetched.
+ if(req.resourceType==='image' && typeof req.origin==='string'
+    && u.origin!==req.origin && Array.isArray(req.imageOmissions)
+    && req.imageOmissions.includes(u.origin+u.pathname)) return 'image';
  if(u.origin==='https://fonts.googleapis.com' && ['/css','/css2'].includes(u.pathname) && req.resourceType==='stylesheet') return 'stylesheet';
  if(u.origin==='https://www.google.com' && u.pathname==='/maps/embed' && req.resourceType==='document') return 'map';
  return null;

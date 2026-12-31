@@ -16,3 +16,16 @@ test('reviewed RPC exact model+method, authenticated, empty args/context only',(
  assert(allowed(o,request));assert(allowed(o,{...request,url:o+'/web/dataset/call_kw'}));
  for(const q of [{...request,sessionVerified:false},{...request,readRpcMethods:[]},{...request,url:o+'/web/dataset/call_kw/other.demo/get_status',body:body('other.demo')},{...request,body:body('other.demo')},{...request,body:body('custom.demo','get_status',[7])},{...request,body:body('custom.demo','get_status',[],{force:true})},{...request,body:body('custom.demo','get_status',[],{context:[]})},{...request,url:o+'/web/dataset/call_kw/custom.demo/write',body:body('custom.demo','write'),readRpcMethods:[{model:'custom.demo',method:'write'}]},{...request,url:'https://prod.example.invalid/web/dataset/call_kw/custom.demo/get_status'}])assert(!allowed(o,q));
 });
+
+test('encoded Odoo image filenames are constrained to safe GET/HEAD routes',()=>{
+ for(const path of ['/web/image/website/1/logo/Example%20Ltd%2C%20Co.','/web/image/42-1234abcd/logo%20%281%29.webp']){
+  assert(allowed(o,req(path)));assert(allowed(o,req(path,'HEAD')));assert(!allowed(o,req(path,'POST')));
+ }
+ for(const path of ['/web/image/website/1/logo/a%2fb','/web/image/website/1/logo/a%5cb','/web/image/website/1/logo/a%252fb','/web/image/website/1/logo/%2e%2e%2fsecret','/web/database/manager%20x','/web/session/logout%20x','/web/image/other/a%20b'])assert(!allowed(o,req(path)));
+});
+test('project-specific external images are omitted locally only',()=>{
+ const url='https://assets.example.invalid/icons/help.svg';
+ const r={url:url+'?cache=123',method:'GET',resourceType:'image',origin:o,imageOmissions:[url]};
+ assert(!allowed(o,r));assert.equal(omittedDecoration(r),'image');
+ for(const q of [{...r,resourceType:'script'},{...r,method:'POST'},{...r,url:url+'/other'},{...r,imageOmissions:[]},{...r,url:'https://assets.example.invalid.evil.invalid/icons/help.svg'},{...r,origin:'https://assets.example.invalid'}])assert.equal(omittedDecoration(q),null);
+});
