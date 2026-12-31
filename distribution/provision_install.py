@@ -25,7 +25,7 @@ def run_json(command):
         command,
         capture_output=True,
         text=True,
-        check=True,
+        check=False,
         timeout=3600,
         env={
             "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
@@ -33,6 +33,38 @@ def run_json(command):
             "PYTHONDONTWRITEBYTECODE": "1",
         },
     )
+
+    if result.returncode:
+        # Report only the internal stage and bounded status.
+        print(
+            "INSTALLER_SUBPROCESS_FAILED="
+            + Path(command[3]).name
+            + " EXIT_CODE="
+            + str(result.returncode),
+            file=sys.stderr,
+        )
+
+        try:
+            failure = json.loads(result.stdout)
+        except (ValueError, TypeError):
+            failure = {}
+
+        if isinstance(failure, dict):
+            for key in ("status", "error_type", "reason"):
+                value = failure.get(key)
+
+                if (
+                    isinstance(value, str)
+                    and re.fullmatch(
+                        r"[A-Za-z0-9_]{1,120}", value
+                    )
+                ):
+                    print(
+                        key.upper() + "=" + value,
+                        file=sys.stderr,
+                    )
+
+        result.check_returncode()
 
     data = json.loads(result.stdout)
 

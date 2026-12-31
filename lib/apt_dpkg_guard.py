@@ -34,39 +34,25 @@ def validate_protocol(text, approved):
 
     start = lines.index("", 1) + 1
     observed = {}
+    configured = set()
 
     for line in lines[start:]:
         if not line:
             continue
 
         fields = line.split()
-
         require(
             len(fields) == 5,
             "APT_PROTOCOL_ACTION_INVALID",
         )
 
         package, old, direction, new, action = fields
-
         name, sep, arch = package.partition(":")
 
         require(
             PACKAGE.fullmatch(name)
             and (not sep or ARCH.fullmatch(arch)),
             "APT_PACKAGE_NAME_INVALID",
-        )
-
-        require(
-            old == "-"
-            and direction == "<"
-            and new != "-",
-            "APT_EXISTING_PACKAGE_CHANGE_DENIED",
-        )
-
-        require(
-            action.startswith("/")
-            and action.endswith(".deb"),
-            "APT_NON_INSTALL_ACTION_DENIED",
         )
 
         require(
@@ -77,6 +63,30 @@ def validate_protocol(text, approved):
         require(
             approved[package] == new,
             "APT_UNAPPROVED_VERSION",
+        )
+
+        require(
+            old == "-" and direction == "<"
+            and new != "-",
+            "APT_EXISTING_PACKAGE_CHANGE_DENIED",
+        )
+
+        if action == "**CONFIGURE**":
+            require(
+                package in observed,
+                "APT_CONFIGURE_WITHOUT_APPROVED_UNPACK",
+            )
+            require(
+                package not in configured,
+                "APT_DUPLICATE_CONFIGURE",
+            )
+            configured.add(package)
+            continue
+
+        require(
+            action.startswith("/")
+            and action.endswith(".deb"),
+            "APT_NON_INSTALL_ACTION_DENIED",
         )
 
         require(

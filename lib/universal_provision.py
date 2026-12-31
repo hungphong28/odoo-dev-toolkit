@@ -213,7 +213,12 @@ def provision(
 
         attempted.add(action)
 
-        runner(command)
+        try:
+            runner(command)
+        except subprocess.CalledProcessError as exc:
+            raise ProvisionError(
+                action + "_EXECUTION_FAILED"
+            ) from exc
 
         updated = planner()
 

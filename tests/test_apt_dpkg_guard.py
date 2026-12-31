@@ -114,5 +114,68 @@ class GuardTest(unittest.TestCase):
             )
 
 
+
+class ConfigureProtocolTest(unittest.TestCase):
+
+    def protocol(self, *actions):
+        return "VERSION 2\n\n" + "\n".join(actions) + "\n"
+
+    def test_install_then_configure(self):
+        self.assertEqual(
+            validate_protocol(
+                self.protocol(
+                    "bubblewrap - < 1 /tmp/bwrap.deb",
+                    "bubblewrap - < 1 **CONFIGURE**",
+                ),
+                {"bubblewrap": "1"},
+            ),
+            {"bubblewrap": "1"},
+        )
+
+    def test_duplicate_configure(self):
+        with self.assertRaises(ValueError):
+            validate_protocol(
+                self.protocol(
+                    "bubblewrap - < 1 /tmp/bwrap.deb",
+                    "bubblewrap - < 1 **CONFIGURE**",
+                    "bubblewrap - < 1 **CONFIGURE**",
+                ),
+                {"bubblewrap": "1"},
+            )
+
+    def test_existing_configure_denied(self):
+        with self.assertRaises(ValueError):
+            validate_protocol(
+                self.protocol(
+                    "bubblewrap - < 1 /tmp/bwrap.deb",
+                    "bubblewrap 1 = 1 **CONFIGURE**",
+                ),
+                {"bubblewrap": "1"},
+            )
+
+    def test_wrong_version_denied(self):
+        with self.assertRaises(ValueError):
+            validate_protocol(
+                self.protocol(
+                    "bubblewrap - < 1 /tmp/bwrap.deb",
+                    "bubblewrap - < 2 **CONFIGURE**",
+                ),
+                {"bubblewrap": "1"},
+            )
+
+
+
+class ActualUbuntu2404ProtocolTest(unittest.TestCase):
+
+    def test_captured_transaction(self):
+        self.assertEqual(
+            validate_protocol(
+                'VERSION 2\n\nbubblewrap - < 0.9.0-1ubuntu0.3 /var/cache/apt/archives/bubblewrap_0.9.0-1ubuntu0.3_amd64.deb\nbubblewrap - < 0.9.0-1ubuntu0.3 **CONFIGURE**\n',
+                {"bubblewrap": "0.9.0-1ubuntu0.3"},
+            ),
+            {"bubblewrap": "0.9.0-1ubuntu0.3"},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
