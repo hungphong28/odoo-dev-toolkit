@@ -59,8 +59,23 @@ if [[ $MODE == --prepare && ! -e $R/node_modules && ! -e $R/browsers ]]; then
  # The QA user must not be able to modify shared executable code.
  chown -Rh root:root "$tmp/node_modules" "$tmp/browsers"
  chmod -R a+rX,go-w "$tmp/node_modules" "$tmp/browsers"
+ # Freeze staging ownership before verification and publication.
+ chown root:root "$tmp"
+ chmod 0700 "$tmp"
+ /usr/bin/python3 -I -B "$HERE/../lib/browser_runtime_integrity.py" --prepare-staging "$tmp"
+
  install -m 0644 "$PKG/package.json" "$PKG/package-lock.json" "$R/"
- mv -T "$tmp/node_modules" "$R/node_modules";mv -T "$tmp/browsers" "$R/browsers"
+ # Publish only a fully verified runtime.
+ mv -T "$tmp/node_modules" "$R/node_modules"
+ if ! mv -T "$tmp/browsers" "$R/browsers"; then
+  mv -T "$R/node_modules" "$tmp/node_modules"
+  exit 1
+ fi
+ if ! /usr/bin/python3 -I -B "$HERE/../lib/browser_runtime_integrity.py"; then
+  mv -T "$R/browsers" "$tmp/browsers"
+  mv -T "$R/node_modules" "$tmp/node_modules"
+  exit 1
+ fi
 fi
 # Verify identity on every invocation, not only clean install.
 [[ $(id -u "$U") != 0 ]]

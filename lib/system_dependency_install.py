@@ -11,13 +11,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from universal_host_preflight import PACKAGE_MAP
+from universal_host_preflight import (
+    PACKAGE_MAP, BROWSER_ALLOWED_PACKAGES,
+)
 from apt_transaction_guard import (
     validate_transaction,
     pinned_arguments,
 )
 
-ALLOWED = frozenset(PACKAGE_MAP.values()) | {
+ALLOWED = frozenset(PACKAGE_MAP.values()) | BROWSER_ALLOWED_PACKAGES | {
     "fonts-liberation",
     "fonts-dejavu-core",
     "apparmor",
