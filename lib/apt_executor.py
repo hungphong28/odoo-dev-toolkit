@@ -144,7 +144,7 @@ def execute(packages, approved, *,
         compare_transactions(approved, observed)
 
         with tempfile.TemporaryDirectory(
-            prefix="max-apt-", dir="/run"
+            prefix="max-apt-", dir="/opt"
         ) as directory:
 
             approval = Path(directory) / "approved.json"
@@ -159,12 +159,22 @@ def execute(packages, approved, *,
                 "apt_dpkg_guard.py"
             )
 
-            hook = shlex.join([
+            guard_command = shlex.join([
                 sys.executable,
                 "-I", "-B",
                 str(guard),
                 "--approved", str(approval),
             ])
+
+            hook_path = Path(directory) / "hook"
+
+            hook_path.write_text(
+                "#!/bin/sh\nexec " + guard_command + "\n"
+            )
+
+            hook_path.chmod(0o700)
+
+            hook = str(hook_path)
 
             command = pinned_command(
                 approved, False

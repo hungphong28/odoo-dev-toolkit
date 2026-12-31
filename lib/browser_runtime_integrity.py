@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import stat
+import re
 
 from pathlib import Path
 
@@ -127,6 +128,89 @@ def compare(expected, actual):
     )
 
 
+
+def portable_entries(entries, root=None):
+    """Normalize only validated Playwright installation metadata."""
+    prefix = "browsers/.links/"
+    metadata = [
+        key for key in entries
+        if key.startswith(prefix)
+    ]
+
+    require(
+        len(metadata) == 1,
+        "BROWSER_LINK_METADATA_COUNT_INVALID",
+    )
+
+    key = metadata[0]
+    name = key[len(prefix):]
+    value = entries[key]
+
+    require(
+        re.fullmatch(r"[0-9a-f]{40}", name),
+        "BROWSER_LINK_METADATA_NAME_INVALID",
+    )
+
+    require(
+        len(value) == 4
+        and value[0] == "file"
+        and value[1] == 0o644
+        and 0 < value[2] <= 4096,
+        "BROWSER_LINK_METADATA_FILE_INVALID",
+    )
+
+    require(
+        entries.get("browsers/.links", [None])[0]
+        == "directory",
+        "BROWSER_LINK_METADATA_DIRECTORY_INVALID",
+    )
+
+    if root is not None:
+        path = root / key
+        expected = str(
+            root / "node_modules/playwright-core"
+        ).encode()
+
+        fd = os.open(
+            path,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+        )
+
+        with os.fdopen(fd, "rb") as f:
+            st = os.fstat(f.fileno())
+
+            require(
+                stat.S_ISREG(st.st_mode)
+                and st.st_uid == 0
+                and st.st_gid == 0
+                and st.st_nlink == 1
+                and stat.S_IMODE(st.st_mode) == 0o644
+                and st.st_size == value[2],
+                "BROWSER_LINK_METADATA_UNSAFE",
+            )
+
+            content = f.read(4097)
+
+        require(
+            hashlib.sha256(content).hexdigest()
+            == value[3],
+            "BROWSER_LINK_METADATA_CHANGED",
+        )
+
+        require(
+            content in (expected, expected + b"\n"),
+            "BROWSER_LINK_METADATA_TARGET_INVALID",
+        )
+
+    normalized = dict(entries)
+    del normalized[key]
+    normalized[prefix + "@installation"] = [
+        "validated-installation-metadata", 0o644,
+    ]
+
+    return normalized
+
+
 def verify(root=ROOT, manifest=MANIFEST):
     raw = manifest.read_bytes()
 
@@ -147,7 +231,10 @@ def verify(root=ROOT, manifest=MANIFEST):
 
     actual = inventory(root)
 
-    compare(data["entries"], actual)
+    compare(
+        portable_entries(data["entries"]),
+        portable_entries(actual, root),
+    )
 
     return len(actual)
 
