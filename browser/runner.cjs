@@ -21,7 +21,7 @@ async function fakeServer(){
     } else res.end(JSON.stringify({jsonrpc:'2.0',error:{code:100}}));
    });return;
   }
-  if(u.pathname==='/odoo'){if(!req.headers.cookie?.includes('session=synthetic')){res.writeHead(303,{'Location':'/web/login'});return res.end();}res.setHeader('Content-Type','text/html');return res.end('<main class="o_web_client"><h1>QA demo</h1><button onclick="document.querySelector(\'h1\').textContent=\'Updated\'">Test</button></main><div id="rpc-status"></div><script>fetch("/web/dataset/call_kw/qa.demo/get_status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",method:"call",params:{model:"qa.demo",method:"get_status",args:[],kwargs:{context:{}}},id:4})}).then(r=>r.json()).then(x=>document.querySelector("#rpc-status").textContent=x.result)</script>');}
+  if(u.pathname==='/odoo'){if(!req.headers.cookie?.includes('session=synthetic')){res.writeHead(303,{'Location':'/web/login'});return res.end();}res.setHeader('Content-Type','text/html');return res.end('<main class="o_web_client"><h1>QA demo</h1><button onclick="document.querySelector(\'h1\').textContent=\'Updated\'">Test</button></main><div id="rpc-status"></div><script>if(navigator.serviceWorker){console.error("Unexpected Service Worker capability");}fetch("/web/dataset/call_kw/qa.demo/get_status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",method:"call",params:{model:"qa.demo",method:"get_status",args:[],kwargs:{context:{}}},id:4})}).then(r=>r.json()).then(x=>document.querySelector("#rpc-status").textContent=x.result)</script>');}
   if(u.pathname==='/web/dataset/call_kw/qa.demo/get_status'&&req.method==='POST'&&req.headers.cookie?.includes('session=synthetic')){
    res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({jsonrpc:'2.0',result:'Ready'}));
   }
@@ -36,6 +36,19 @@ async function execute(){
  const origin=new URL(cfg.url).origin;
  stage='launch'; browser=await chromium.launch({headless:true,chromiumSandbox:true,timeout:30000});
  ctx=await browser.newContext({ignoreHTTPSErrors:false,serviceWorkers:'block',acceptDownloads:false});
+ // Keep browser-level Service Worker blocking enabled.
+ // Advertise the unavailable capability before application scripts run.
+ // No console errors are ignored and no network policy is relaxed.
+ await ctx.addInitScript(()=>{
+  const proto=Object.getPrototypeOf(navigator);
+  if('serviceWorker' in proto){
+   if(!Reflect.deleteProperty(proto,'serviceWorker')){
+    Object.defineProperty(navigator,'serviceWorker',{
+     value:undefined,configurable:false,writable:false
+    });
+   }
+  }
+ });
  if(cfg.synthetic) await ctx.tracing.start({screenshots:true,snapshots:true,sources:false});
  await ctx.routeWebSocket('**/*',ws=>ws.close());
  await ctx.route('**/*',r=>{
@@ -73,7 +86,9 @@ async function execute(){
   stage='backend_ui';
    const backendPath=cfg.backend_path??'/odoo';
    assert.ok(typeof backendPath==='string'&&/^\/odoo(?:\/action-[1-9][0-9]{0,9})?$/.test(backendPath),'invalid_backend_path');
-   await open(backendPath);await page.locator('.o_web_client').waitFor({state:'visible'});
+   await open(backendPath);
+   assert.equal(await page.evaluate(()=>typeof navigator.serviceWorker),'undefined','service_worker_capability');
+await page.locator('.o_web_client').waitFor({state:'visible'});
   stage='read_only_checks';for(const check of cfg.checks||[]){if(check.path)await open(check.path);const el=page.locator(check.selector);await el.waitFor({state:'visible'});if(check.text!==undefined){await el.filter({hasText:check.text}).waitFor({state:'visible'});assert.ok((await el.innerText()).includes(check.text),'expected_text');}}
   stage='session_after_ui';const after=await page.evaluate(async()=>{const r=await fetch('/web/session/get_session_info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',method:'call',params:{},id:3})});return (await r.json()).result;});verifySession(after,cfg);
  }
