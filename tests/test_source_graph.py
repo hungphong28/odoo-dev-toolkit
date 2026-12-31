@@ -175,6 +175,36 @@ class SourceGraphTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             refresh(other, self.db)
 
+    def test_partial_repair_and_no_stale_symbols(self):
+        import sqlite3
+        path = self.a / "demo.py"
+        path.write_text("class Demo:\n    _name = 'max.demo'\n")
+        refresh(self.root, self.db)
+        path.write_text("class :")
+        result = refresh(self.root, self.db, allow_partial=True)
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["errors"][0]["path"], "max_a/demo.py")
+        with sqlite3.connect(self.db) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM symbols WHERE path='max_a/demo.py'").fetchone()[0], 0)
+        with self.assertRaisesRegex(ValueError, "Partial index"):
+            context(self.db, "max.demo")
+        with self.assertRaises(SyntaxError):
+            refresh(self.root, self.db)
+        path.write_text("pass")
+        self.assertEqual(refresh(self.root, self.db)["status"], "PASS")
+
+    def test_non_acl_binary_csv(self):
+        (self.a / "data.csv").write_bytes(b"\xff\x00")
+        self.assertEqual(refresh(self.root, self.db)["status"], "PASS")
+        self.assertEqual(refresh(self.root, self.db)["reused"], 4)
+
+    def test_partial_xml_deleted(self):
+        path = self.a / "bad.xml"
+        path.write_text("<odoo>")
+        self.assertEqual(refresh(self.root, self.db, True)["status"], "PARTIAL")
+        path.unlink()
+        self.assertEqual(refresh(self.root, self.db)["status"], "PASS")
+
     def test_sql_injection(self):
         refresh(self.root, self.db)
         result = context(self.db, "' OR 1=1 --")

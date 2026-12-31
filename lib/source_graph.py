@@ -10,6 +10,7 @@ import os
 import re
 import sqlite3
 import stat
+from xml.etree.ElementTree import ParseError
 from pathlib import Path
 
 from source_intelligence import (
@@ -21,7 +22,7 @@ from source_intelligence import (
     MAX_FILE_BYTES,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SUFFIXES = {".py", ".xml", ".csv", ".js", ".ts"}
 
 
@@ -199,6 +200,8 @@ def extra_xml(text, addon):
 
 
 def parse_file(path, data, addon):
+    if path.suffix == ".csv" and path.name != "ir.model.access.csv":
+        return  # Inventory only; not an ACL source.
     text = data.decode("utf-8-sig")
 
     if path.name == "__manifest__.py":
@@ -330,6 +333,11 @@ def open_index(root, database):
                 sha256 TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS parse_errors (
+                path TEXT PRIMARY KEY REFERENCES files(path) ON DELETE CASCADE,
+                error_type TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS symbols (
                 path TEXT NOT NULL
                     REFERENCES files(path)
@@ -378,7 +386,7 @@ def open_index(root, database):
         raise
 
 
-def refresh(root, database):
+def refresh(root, database, allow_partial=False):
     root, db = open_index(root, database)
 
     stats = {
@@ -399,6 +407,7 @@ def refresh(root, database):
             )
         }
 
+        failed = {row[0] for row in db.execute("SELECT path FROM parse_errors")}
         seen = set()
         names = set()
 
@@ -418,13 +427,18 @@ def refresh(root, database):
                 data = safe_read(path)
                 sha = digest(data)
 
-                if previous.get(relative) == sha:
+                if previous.get(relative) == sha and relative not in failed:
                     stats["reused"] += 1
                     continue
 
-                records = list(
-                    parse_file(path, data, addon.name)
-                )
+                error = None
+                try:
+                    records = list(parse_file(path, data, addon.name))
+                except (SyntaxError, ValueError, ParseError, csv.Error) as exc:
+                    if not allow_partial:
+                        raise
+                    error = type(exc).__name__
+                    records = []
 
                 db.execute(
                     "DELETE FROM files WHERE path=?",
@@ -435,6 +449,9 @@ def refresh(root, database):
                     "INSERT INTO files VALUES (?,?,?)",
                     (relative, addon.name, sha),
                 )
+
+                if error:
+                    db.execute("INSERT INTO parse_errors VALUES (?,?)", (relative, error))
 
                 db.executemany(
                     "INSERT INTO symbols VALUES (?,?,?,?,?)",
@@ -463,6 +480,10 @@ def refresh(root, database):
             )
             stats["removed"] += 1
 
+        stats["errors"] = [dict(row) for row in db.execute(
+            "SELECT path,sha256,error_type FROM parse_errors JOIN files USING(path) ORDER BY path"
+        )]
+        stats["status"] = "PARTIAL" if stats["errors"] else "PASS"
         db.commit()
 
         stats["symbols"] = db.execute(
@@ -491,7 +512,17 @@ def readonly(database):
         path.as_uri() + "?mode=ro", uri=True
     )
     db.row_factory = sqlite3.Row
-    return db
+    try:
+        db.execute("BEGIN")
+        identity = dict(db.execute("SELECT key,value FROM metadata"))
+        if identity.get("schema") != str(SCHEMA_VERSION) or identity.get("engine") != engine_revision():
+            raise ValueError("Index identity changed; use a new index")
+        if db.execute("SELECT 1 FROM parse_errors LIMIT 1").fetchone():
+            raise ValueError("Partial index: query blocked; inspect status and repair source")
+        return db
+    except BaseException:
+        db.close()
+        raise
 
 
 def impact(database, addon):
@@ -649,6 +680,7 @@ def main():
     build = commands.add_parser("refresh")
     build.add_argument("source")
     build.add_argument("database")
+    build.add_argument("--allow-partial", action="store_true")
 
     graph = commands.add_parser("impact")
     graph.add_argument("database")
@@ -669,7 +701,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "refresh":
-        result = refresh(args.source, args.database)
+        result = refresh(args.source, args.database, args.allow_partial)
     elif args.command == "impact":
         result = impact(args.database, args.addon)
     elif args.command == "relations":
@@ -683,7 +715,8 @@ def main():
         result, ensure_ascii=False,
         separators=(",", ":"),
     ))
+    return 3 if result.get("status") == "PARTIAL" else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

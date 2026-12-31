@@ -39,7 +39,7 @@ def retrieve(root, database, query,
     lines = None
 
     try:
-        db.execute("BEGIN")
+        # readonly() already owns the read snapshot.
 
         expected = db.execute("""
             SELECT count(*)
