@@ -31,8 +31,9 @@ def install(prefix,source,manifest):
     releases=prefix/'releases'
     with os.fdopen(os.open(prefix/'install.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'w') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        releases.mkdir(mode=0o755,exist_ok=True)
+        releases.mkdir(mode=0o711,exist_ok=True)
         safe_dir(releases)
+        releases.chmod(0o711)
         target=releases/ident
         if not target.exists() and not target.is_symlink():
             tmp=Path(tempfile.mkdtemp(prefix='.stage-',dir=releases))
